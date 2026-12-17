@@ -1,11 +1,11 @@
 // The "Rivals" tab: your mini-leagues, who's close, and what they own.
 
 import { esc } from '../format.js';
-import { analyseLeague } from '../model/rivals.js';
+import { analyseLeague, headToHead } from '../model/rivals.js';
 import { CHIP_LABELS } from '../model/chips.js';
 import { mySquad } from '../settings.js';
 
-const state = { league: null };
+const state = { league: null, rival: null };
 const CHIP_SHORT = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
 
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -84,6 +84,8 @@ function render(ctx) {
       <p class="muted small">Proj. = projected GW${gw} points, using each team as it was in GW${rv.gw} (rivals' transfers since then aren't included). C = their GW${rv.gw} captain. Green tags = chips they can still play now${chipWindowEnd ? ` (must be used by GW${chipWindowEnd})` : ''}: WC Wildcard, FH Free Hit, BB Bench Boost, TC Triple Captain.</p>
     </section>
 
+    ${h2hCard(ctx, league, a, my)}
+
     <section class="card">
       <h2>Players your rivals have that you don't</h2>
       <div class="grid-wrap"><table class="mini wide">
@@ -107,6 +109,51 @@ function render(ctx) {
     </section>`;
 }
 
+function h2hCard(ctx, league, a, my) {
+  const rv = ctx.rivals;
+  const candidates = a.rows.filter((r) => !r.me && rv.managers[r.entry]);
+  if (!candidates.length || !a.me) return '';
+  // Default: the leader if you're chasing, the 2nd-placed team if you're top.
+  let rival = candidates.find((r) => r.entry === state.rival);
+  if (!rival) rival = a.me.rank === 1 ? candidates[0] : candidates.find((r) => r.rank < a.me.rank) || candidates[0];
+  state.rival = rival.entry;
+  const gws = [];
+  for (let g = ctx.projFrom; g <= ctx.projTo; g++) gws.push(g);
+  const h = headToHead({
+    myIds: my.picks.map((p) => p.element), rivalIds: rv.managers[rival.entry].picks.map((p) => p.element),
+    playersById: ctx.playersById, proj: ctx.proj, gws, W: ctx.W,
+  });
+  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  const plist = (xs) => xs.slice(0, 8).map((x) => `<li>${name(x.id)} <span class="muted">${x.xp.toFixed(1)}</span></li>`).join('') || '<li class="muted">none</li>';
+  const gap = a.me.total - rival.total; // + = you're ahead
+  const sw = h.total;
+  let verdict;
+  if (gap < 0) {
+    verdict = sw > 0
+      ? `You're ${-gap} behind. Your squad is expected to gain about <b>${sw.toFixed(0)} pts</b> on theirs over GW${gws[0]}–${gws[gws.length - 1]}${sw >= -gap ? ', enough to catch them' : ''}.`
+      : `You're ${-gap} behind, and their squad is expected to score about <b>${(-sw).toFixed(0)} pts</b> more than yours over GW${gws[0]}–${gws[gws.length - 1]}. You need your differentials (left) to beat expectations, or a change of approach: try league mode on the Transfers tab.`;
+  } else {
+    verdict = sw >= 0
+      ? `You're ${gap} ahead, and expected to stretch the lead by about <b>${sw.toFixed(0)} pts</b> over GW${gws[0]}–${gws[gws.length - 1]}.`
+      : `You're ${gap} ahead, but their squad is expected to score about <b>${(-sw).toFixed(0)} pts</b> more over GW${gws[0]}–${gws[gws.length - 1]}.`;
+  }
+  const opts = candidates.map((r) => `<option value="${r.entry}" ${r.entry === rival.entry ? 'selected' : ''}>${esc(r.team)} (${r.rank}${ord(r.rank)})</option>`).join('');
+  const weekCells = h.weeks.map((w) => `<td class="num ${w.swing >= 0 ? 'up' : 'down'}">${w.swing >= 0 ? '+' : '−'}${Math.abs(w.swing).toFixed(1)}</td>`).join('');
+  return `<section class="card">
+    <h2>Head to head</h2>
+    <div class="controls"><label>Against <select data-ctl="rival">${opts}</select></label></div>
+    <p class="small">${verdict}</p>
+    <div class="grid-wrap"><table class="mini wide"><thead><tr><th></th>${h.weeks.map((w) => `<th class="num">GW${w.gw}</th>`).join('')}</tr></thead>
+      <tbody><tr><th>Your expected swing</th>${weekCells}</tr></tbody></table></div>
+    <div class="h2h-cols">
+      <div><h3 class="small">Only you have</h3><ul class="small">${plist(h.onlyMine)}</ul></div>
+      <div><h3 class="small">Only they have</h3><ul class="small">${plist(h.onlyTheirs)}</ul></div>
+    </div>
+    <p class="muted small">${h.shared.length} players in common (they cancel out). Numbers are expected points over GW${gws[0]}–${gws[gws.length - 1]}.
+      Their team is as it was in GW${rv.gw}; transfers they've made since become public after the deadline.</p>
+  </section>`;
+}
+
 function ord(n) {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -114,7 +161,8 @@ function ord(n) {
 }
 
 function bind(root, ctx, rerender) {
-  root.querySelector('[data-ctl="league"]')?.addEventListener('change', (e) => { state.league = Number(e.target.value); rerender(); });
+  root.querySelector('[data-ctl="league"]')?.addEventListener('change', (e) => { state.league = Number(e.target.value); state.rival = null; rerender(); });
+  root.querySelector('[data-ctl="rival"]')?.addEventListener('change', (e) => { state.rival = Number(e.target.value); rerender(); });
 }
 
 export const rivalsView = { render, bind };

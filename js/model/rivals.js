@@ -98,3 +98,29 @@ export function analyseLeague({ league, managers, myIds, playersById, proj, gw, 
 
   return { rows, own, threats, differentials, captains, followedCount: followed.length, expiring, me, myProjected };
 }
+
+/**
+ * You against one rival over the next few gameweeks: who only you have, who
+ * only they have, and the expected points swing each week (both teams picking
+ * their best lineup and captain). Shared players cancel out, so the swing comes
+ * from the differences between the two squads.
+ * @returns {{ onlyMine, onlyTheirs, shared, weeks: [{gw, mine, theirs, swing}], total }}
+ */
+export function headToHead({ myIds, rivalIds, playersById, proj, gws, W }) {
+  const mine = new Set(myIds);
+  const theirs = new Set(rivalIds);
+  const sumXp = (id) => gws.reduce((a, g) => a + (proj.get(id)?.gws[g]?.xp ?? 0), 0);
+  const list = (ids) => ids.map((id) => ({ id, xp: sumXp(id) })).sort((a, b) => b.xp - a.xp);
+  const weeks = gws.map((gw) => {
+    const m = projectedSquadPoints(myIds, playersById, proj, gw, W) ?? 0;
+    const t = projectedSquadPoints(rivalIds, playersById, proj, gw, W) ?? 0;
+    return { gw, mine: m, theirs: t, swing: m - t };
+  });
+  return {
+    onlyMine: list(myIds.filter((id) => !theirs.has(id))),
+    onlyTheirs: list(rivalIds.filter((id) => !mine.has(id))),
+    shared: myIds.filter((id) => theirs.has(id)),
+    weeks,
+    total: weeks.reduce((a, w) => a + w.swing, 0),
+  };
+}

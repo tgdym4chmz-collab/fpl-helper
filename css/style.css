@@ -341,3 +341,5 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .compare thead th { vertical-align: bottom; }
 .compare td.best { background: #e3f5ea; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .compare td.best { background: #1d3a2a; } }
+.h2h-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.h2h-cols ul { padding-left: 18px; margin: 4px 0; }
