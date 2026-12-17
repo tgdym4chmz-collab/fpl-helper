@@ -107,6 +107,21 @@ midfielders and forwards). A double gameweek adds both matches together, and a b
 On the Lineup tab, tap any player to see the full breakdown. The captain is the starter with the highest
 xP × (chance of playing)^1.5, so a doubtful player drops down the list.
 
+### How accurate is it?
+
+`scripts/backtest.mjs` goes back to each past gameweek, rebuilds the data as it was before that
+deadline, makes predictions and compares them with what actually happened. It also scores two simple
+rules of thumb (points per game, and recent form) the same way. The latest results are in
+[docs/model-accuracy.md](docs/model-accuracy.md), and the **Model accuracy** Action updates them
+monthly.
+
+In December 2026 (GW6–15), the model beat both rules of thumb on every measure:
+- **Average error:** 2.20 points, vs 2.31 for form and 2.48 for points per game.
+- **Top 20 picks:** the 20 players it rated highest each week averaged 4.42 points, vs 3.73 and 3.31.
+
+Its highest predictions for midfielders and forwards ran about 0.5 points high, which is
+worth re-checking as the season goes on.
+
 ## How transfers are decided
 
 The code is in `js/model/transfers.js` and `js/model/estimates.js`.

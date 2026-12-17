@@ -1,0 +1,33 @@
+# Re-checks how accurate the points model has been this season and saves the
+# report to docs/model-accuracy.md. Runs on the 1st of each month, or by hand
+# from the Actions tab (Model accuracy → Run workflow).
+name: Model accuracy
+
+on:
+  schedule:
+    - cron: '41 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-data   # don't run at the same time as the data fetch
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/backtest.mjs --from 6 --md docs/model-accuracy.md
+      - name: Save report
+        run: |
+          git config user.name "fpl-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/model-accuracy.md
+          git diff --cached --quiet || (git commit -m "Update model accuracy report" && git pull --rebase && git push)

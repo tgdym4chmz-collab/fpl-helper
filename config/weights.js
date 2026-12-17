@@ -47,6 +47,12 @@ export const WEIGHTS = {
   // Bigger = more cautious (teams look more alike).
   teamShrinkMatches: 6,
 
+  // Multiplies expected points from goals and assists. 1 = no change.
+  // The December 2026 accuracy check (docs/model-accuracy.md) found top attacking
+  // predictions slightly high, but lowering this made the player ranking a bit
+  // worse, so it stays at 1. Re-check with: node scripts/backtest.mjs --tune
+  attackScale: 1,
+
   // ---------------------------------------------------------------- Defensive contributions
   // Actions needed to earn defensive contribution points (FPL rules:
   // defenders 10 clearances, blocks, interceptions and tackles; midfielders and

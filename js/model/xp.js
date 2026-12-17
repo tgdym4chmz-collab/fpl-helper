@@ -212,8 +212,9 @@ export function fixturePoints(model, p, rates, mins, fx, avail) {
 
   const parts = {};
   parts.appearance = (S.long_play ?? 2) * p60 + (S.short_play ?? 1) * (pPlay - p60);
-  parts.goals = rates.xg * attackFactor * m90 * (S.goals_scored?.[pos] ?? 0);
-  parts.assists = rates.xa * attackFactor * m90 * (S.assists ?? 3);
+  const attackScale = W.attackScale ?? 1;
+  parts.goals = rates.xg * attackFactor * m90 * (S.goals_scored?.[pos] ?? 0) * attackScale;
+  parts.assists = rates.xa * attackFactor * m90 * (S.assists ?? 3) * attackScale;
   parts.cleanSheet = (S.clean_sheets?.[pos] ?? 0) * p60 * Math.exp(-oppGoals);
   parts.conceded = (S.goals_conceded?.[pos] ?? 0) * expectedConcededDeductions(oppGoals) * p60;
   parts.saves = pos === 'GKP' ? ((rates.saves * (oppGoals / leagueAvg) * m90) / 3) * (S.saves ?? 1) : 0;
