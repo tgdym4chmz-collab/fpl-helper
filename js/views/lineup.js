@@ -3,6 +3,7 @@
 import { esc } from '../format.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 import { explainPlayer, sumParts, PART_LABELS } from '../model/explain.js';
+import { mySquad } from '../settings.js';
 
 /** Chance he plays at all in the gameweek (any of his matches). */
 function gwPlayChance(g) {
@@ -80,7 +81,8 @@ export function renderLineup(ctx) {
   const gw = ctx.nextEvent?.id;
   if (!gw) return `<section class="card"><p>The season has finished.</p></section>`;
 
-  const squad = squadForGw(ctx, ctx.team.picks, gw);
+  const my = mySquad(ctx); // includes any transfers you've told the site you've made
+  const squad = squadForGw(ctx, my.picks, gw);
   const rec = pickLineup(squad);
   const caps = pickCaptains(rec.starters, ctx.W.captainRiskAversion);
   const capTotal = rec.total + caps.captain.xp; // captain's points count twice
@@ -100,7 +102,7 @@ export function renderLineup(ctx) {
         <div><span>Formation</span><b>${rec.formation}</b></div>
         <div><span>Captain</span><b>${capName(caps.captain)}</b></div>
       </div>
-      <p class="muted small">Based on your GW${ctx.team.picks_event} squad. Tap a player to see how their points are worked out.</p>
+      <p class="muted small">Based on your GW${ctx.team.picks_event} squad${my.made.length ? ` plus the ${my.made.length} transfer${my.made.length > 1 ? 's' : ''} you've entered on the Transfers tab` : ''}. Tap a player to see how their points are worked out.</p>
     </section>
 
     <section class="card">

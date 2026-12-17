@@ -5,6 +5,7 @@ import { ukDateTime, countdown, timeAgo, esc } from './format.js';
 import { renderSquad } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
 import { renderLineup } from './views/lineup.js';
+import { transfersView } from './views/transfers.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 
@@ -14,7 +15,7 @@ const views = {
   squad: renderSquad,
   fixtures: fixturesView,
   lineup: renderLineup,
-  transfers: () => comingSoon('Transfer suggestions'),
+  transfers: transfersView,
   chips: () => comingSoon('Chip planner'),
 };
 

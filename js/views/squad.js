@@ -3,6 +3,7 @@
 import { price, ordinal, esc, ukDateTime } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
+import { mySquad } from '../settings.js';
 
 const FIXTURES_SHOWN = 5;
 
@@ -92,10 +93,11 @@ export function renderSquad(ctx) {
   const t = ctx.team;
   const fromGw = ctx.nextEvent?.id ?? 38;
   const eh = t.entry_history || {};
-  const flagged = t.picks.map((pk) => ctx.playersById.get(pk.element)).filter((p) => p && p.status !== 'a');
+  const my = mySquad(ctx); // includes any transfers you've told the site you've made
+  const flagged = my.picks.map((pk) => ctx.playersById.get(pk.element)).filter((p) => p && p.status !== 'a');
 
-  const starters = t.picks.filter((pk) => pk.position <= 11);
-  const bench = t.picks.filter((pk) => pk.position > 11);
+  const starters = my.picks.filter((pk) => pk.position <= 11);
+  const bench = my.picks.filter((pk) => pk.position > 11);
 
   return `
     <section class="card summary">
@@ -104,11 +106,11 @@ export function renderSquad(ctx) {
         <div><span>Total points</span><b>${ordinal(t.summary_overall_points)}</b></div>
         <div><span>Overall rank</span><b>${ordinal(t.summary_overall_rank)}</b></div>
         <div><span>GW${t.picks_event} points</span><b>${ordinal(eh.points)}</b></div>
-        <div><span>Bank</span><b>${price(eh.bank)}</b></div>
-        <div><span>Team value</span><b>${price(eh.value)}</b></div>
+        <div><span>Bank</span><b>${price(my.bank)}</b></div>
+        <div><span>Team value (incl. bank)</span><b>${price(eh.value)}</b></div>
         <div><span>Flagged players</span><b class="${flagged.length ? 'warn-text' : ''}">${flagged.length}</b></div>
       </div>
-      <p class="muted small">Squad as picked for GW${t.picks_event}. Transfers you've made since then aren't public until the GW${fromGw} deadline passes.</p>
+      <p class="muted small">Squad as picked for GW${t.picks_event}${my.made.length ? `, plus ${my.made.length} transfer${my.made.length > 1 ? 's' : ''} you've entered` : ''}. Transfers you've made since then aren't public until the GW${fromGw} deadline passes; you can add them on the Transfers tab.</p>
     </section>
     ${chipsSummary(ctx)}
     <section class="card">

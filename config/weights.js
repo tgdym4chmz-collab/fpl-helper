@@ -58,6 +58,25 @@ export const WEIGHTS = {
   // playing) ^ this number. 0 = ignore risk, 2 = strongly prefer nailed players.
   captainRiskAversion: 1.5,
 
+  // ---------------------------------------------------------------- Transfers
+  // How many gameweeks ahead to judge a transfer on (the site shows 1, 3 and 6 too).
+  decisionHorizon: 6,
+  // Later gameweeks are less certain, so they count a little less. 0.85 means
+  // next week counts 100%, the week after 85%, then 72%, and so on.
+  futureDiscount: 0.85,
+  // Points value of each free transfer you'd have next week. This is what you
+  // give up by using a transfer now, so a move must beat it to be worth making.
+  // Once you hold the maximum (5), a saved transfer is worth nothing extra.
+  savedTransferValue: 1.5,
+  // FPL rule: points deducted for each transfer beyond your free ones.
+  hitCost: 4,
+  // Bench points matter a little (they come on when a starter doesn't play).
+  benchWeight: 0.1,
+  // Search size: replacements shortlisted per player, and how many top single
+  // moves are combined into pairs. Bigger = more thorough but slower.
+  shortlistPerPlayer: 8,
+  pairPoolSize: 40,
+
   // ---------------------------------------------------------------- Flags
   // A starter with less than this chance of starting gets a "rotation risk" warning.
   rotationRiskBelow: 0.7,

@@ -14,7 +14,7 @@ using a team ID.
 | Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
 | Fixtures | A colour-coded difficulty grid for the next 3, 6 or 8 gameweeks, sorted easiest first, with blank and double gameweeks | ✅ Built |
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
-| Transfers | Who to sell and buy, points hits, roll or use | Stage 4 |
+| Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, and corrections to estimates | ✅ Built |
 | Chips | The best gameweek for each chip you have left | Stage 5 |
 
 The header always shows the time left until the next deadline and when the data was last updated.
@@ -91,6 +91,34 @@ midfielders and forwards). A double gameweek adds both matches together, and a b
 
 On the Lineup tab, tap any player to see the full breakdown. The captain is the starter with the highest
 xP × (chance of playing)^1.5, so a doubtful player drops down the list.
+
+## How transfers are decided
+
+The code is in `js/model/transfers.js` and `js/model/estimates.js`.
+
+- **Squad score:** for each gameweek, the best XI's expected points, plus the captain's points again,
+  plus 10% of the bench's points.
+- **A transfer's gain:** how much it improves that score, re-picking the lineup and captain every
+  week, over the next 6 gameweeks. Later weeks count a bit less (`futureDiscount`).
+- **What's searched:**
+  - every affordable single transfer in the same position, within the 3-per-club limit
+  - pairs of transfers, including a cheaper downgrade that pays for an upgrade elsewhere
+- **Hits and rolling:**
+  - each transfer beyond your free ones costs 4 points
+  - each free transfer you'll have next week is worth `savedTransferValue` points (1.5)
+  - once you hold 5, rolling gains nothing, so it's "use it or lose it"
+- **The recommendation:** whichever option scores highest out of rolling, the best single transfer
+  and the best pair.
+
+**Estimates you can correct on the Transfers tab.** Corrections are saved in your browser only and reset
+after the deadline.
+- **Free transfers:** worked out from your history.
+  - You gain 1 a week, up to 5.
+  - Wildcard and Free Hit weeks keep your free transfers but don't add one.
+  - Any week with a points hit tells us the exact number, so the estimate corrects itself there.
+- **Selling prices:** the price you paid (from your transfer history) plus half of any rise, rounded down.
+- **Transfers already made:** FPL only shows your new squad after the deadline. Enter the transfers
+  you've made and every tab will use your real squad.
 
 ## Running it on your own computer (optional)
 
