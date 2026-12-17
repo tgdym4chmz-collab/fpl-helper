@@ -3,7 +3,7 @@
 import { loadAll } from './data.js';
 import { ukDateTime, countdown, timeAgo, esc } from './format.js';
 import { homeView } from './views/home.js';
-import { renderSquad } from './views/squad.js';
+import { squadView } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
 import { lineupView } from './views/lineup.js';
 import { transfersView } from './views/transfers.js';
@@ -11,6 +11,7 @@ import { chipsView } from './views/chips.js';
 import { rivalsView } from './views/rivals.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
+import { loadOverrides, applyOverrides } from './overrides.js';
 import { seasonLabel, seasonPhase, teamState } from './model/season.js';
 import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
@@ -18,7 +19,7 @@ const PROJECTION_GWS = 6; // how many gameweeks ahead to project
 
 const views = {
   home: homeView,
-  squad: renderSquad,
+  squad: squadView,
   fixtures: fixturesView,
   lineup: lineupView,
   transfers: transfersView,
@@ -66,18 +67,31 @@ function render() {
   if (view.bind) view.bind(root, ctx, render);
 }
 
+// Works out expected points for every player for the next few gameweeks, using
+// your own team news (if you've entered any) in place of FPL's. Run again when
+// you change that news.
+function compute(c) {
+  const from = c.nextEvent?.id ?? 38;
+  c.overrides = loadOverrides(c.nextEvent?.id);
+  c.bootstrap = { ...c.bootstrap, players: applyOverrides(c.originalPlayers, c.overrides) };
+  c.playersById = new Map(c.bootstrap.players.map((p) => [p.id, p]));
+  c.model = buildModel(c, WEIGHTS);
+  c.projFrom = from;
+  c.projTo = Math.min(from + PROJECTION_GWS - 1, 38);
+  c.proj = projectAll(c.model, c.bootstrap.players, c.projFrom, c.projTo);
+  delete c.chipProj; // worked out again when needed
+  delete c._leagueCache;
+}
+
 async function start() {
   try {
     ctx = await loadAll();
-    // Work out expected points for every player for the next few gameweeks.
-    const from = ctx.nextEvent?.id ?? 38;
     ctx.W = WEIGHTS;
     ctx.season = seasonLabel(ctx.bootstrap.events);
     ctx.phase = seasonPhase(ctx.bootstrap.events);
-    ctx.model = buildModel(ctx, WEIGHTS);
-    ctx.projFrom = from;
-    ctx.projTo = Math.min(from + PROJECTION_GWS - 1, 38);
-    ctx.proj = projectAll(ctx.model, ctx.bootstrap.players, ctx.projFrom, ctx.projTo);
+    ctx.originalPlayers = ctx.bootstrap.players;
+    ctx.recompute = () => compute(ctx);
+    compute(ctx);
   } catch (err) {
     document.getElementById('deadline').textContent = 'Could not load data';
     document.getElementById('view').innerHTML = `<section class="card"><h2>Something went wrong</h2><p>${esc(err.message)}</p></section>`;

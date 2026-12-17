@@ -9,6 +9,7 @@ import { describeStep } from '../model/plan.js';
 import { isFetchDue } from '../../scripts/lib/schedule.mjs';
 import { chipProjection } from './chips.js';
 import { renderPitch } from './pitch.js';
+import { newsCard } from './news.js';
 import { squadForGw } from './lineup.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 
@@ -197,7 +198,7 @@ function render(ctx) {
   }
   shown = a;
   if (!a) return howCard(ctx);
-  return stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
+  return newsCard(ctx, { compact: true }) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {

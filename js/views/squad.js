@@ -4,6 +4,7 @@ import { price, ordinal, esc, ukDateTime } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
+import { newsCard, bindNews } from './news.js';
 
 const FIXTURES_SHOWN = 5;
 
@@ -46,7 +47,7 @@ function playerCard(ctx, pick, fromGw) {
   const team = ctx.teamsById.get(p.team);
   const role = pick.is_captain ? '<span class="role">C</span>' : pick.is_vice_captain ? '<span class="role vice">V</span>' : '';
   const priceMove = p.cost_change_event ? `<span class="${p.cost_change_event > 0 ? 'up' : 'down'}">${p.cost_change_event > 0 ? '▲' : '▼'}</span>` : '';
-  const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
+  const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
   return `
     <article class="player ${p.status !== 'a' ? 'flagged' : ''}">
       <div class="player-top">
@@ -113,6 +114,7 @@ export function renderSquad(ctx) {
       <p class="muted small">Squad as picked for GW${t.picks_event}${my.made.length ? `, plus ${my.made.length} transfer${my.made.length > 1 ? 's' : ''} you've entered` : ''}. Transfers you've made since then aren't public until the GW${fromGw} deadline passes; you can add them on the Transfers tab.</p>
     </section>
     ${chipsSummary(ctx)}
+    ${newsCard(ctx)}
     <section class="card">
       <h2>Starting XI <span class="muted small">fixtures from GW${fromGw}</span></h2>
       ${starters.map((pk) => playerCard(ctx, pk, fromGw)).join('')}
@@ -121,3 +123,5 @@ export function renderSquad(ctx) {
     </section>
     <p class="legend">Fixture colours: <span class="fx fdr-1">1</span><span class="fx fdr-2">2</span><span class="fx fdr-3">3</span><span class="fx fdr-4">4</span><span class="fx fdr-5">5</span> (easy → hard). CAPITALS = home, lower case = away.</p>`;
 }
+
+export const squadView = { render: renderSquad, bind: (root, ctx, rerender) => bindNews(root, ctx, rerender) };
