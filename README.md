@@ -11,13 +11,13 @@ using a team ID.
 
 | Tab | What it shows | Status |
 |---|---|---|
-| Home | The plan in plain words: what to do before the next deadline (with an "I've made these transfers" button), the plan for the next 5 weeks, chips, your leagues, and how the site works | ✅ Built |
-| Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
+| Home | The plan in plain words: what to do before the next deadline (with an "I've made these transfers" button), **your team on a pitch** (now, or after the suggested transfers), your live score during a gameweek, the plan for the next 5 weeks, chips, your leagues, **charts of your season** (points against the average, overall rank), and how the site works | ✅ Built |
+| Squad | Your 15 players, with price, form, next 5 fixtures, injury news, price trends and chips left. **Your team news**: set a player's chance of playing yourself | ✅ Built |
 | Fixtures | A fixture planner up to the end of the season (3, 6, 8, 12 gameweeks or the rest of the season), rated by FPL difficulty or by the points model for attackers or defenders, plus the best teams to target in each 4-week block | ✅ Built |
-| Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
-| Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, and corrections to estimates | ✅ Built |
-| Chips | The best gameweek for each chip you have left, or hold, with a suggested Free Hit team | ✅ Built |
-| Rivals | Your mini-leagues: gaps, rivals' captains and chips left, players they own that you don't, your differentials, projected points | ✅ Built |
+| Lineup | Best XI on a pitch, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
+| Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, **price watch**, **compare players** side by side, and corrections to estimates | ✅ Built |
+| Chips | A season-long plan for every chip you have left, a season chip map, strategy notes and a suggested Free Hit team | ✅ Built |
+| Rivals | Your mini-leagues: gaps, rivals' captains and chips left, **head to head** against any rival, players they own that you don't, your differentials, projected points | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
 The **Home** tab is the place to start each week. The other tabs have the details and reasons.
@@ -37,6 +37,31 @@ FPL keeps your transfers private until the deadline, so the site can't see them 
 **I've made these transfers** on the Home tab (or enter different ones on the Transfers tab) and
 every tab updates to your new squad. This is saved in your browser only, and after the deadline the
 site picks up your real squad by itself.
+
+### Your team news
+
+Heard at a press conference that a player is fit, rested or injured before FPL updates its flags?
+On the **Squad** tab, under "Your team news", pick the player and set: fit, 75%, 50%, 25%, out this
+week, or out for weeks. Every tab (lineup, captain, transfers, chips) updates straight away. It's saved
+in your browser only and clears itself after the deadline, when FPL's own news takes over again. The
+Home tab shows a reminder while any of your own news is in use. Code: `js/overrides.js`.
+
+### Price watch
+
+FPL changes prices overnight based on how many managers buy or sell a player compared with how many
+own him. The exact rule is secret, so the site gives a rough guide (`js/model/market.js`): a player
+with big net transfers for his ownership is flagged as likely to rise or fall. You'll see it on the
+Home tab (if a suggested buy may rise), on Squad player cards, and in "Price watch" on the Transfers
+tab, with the most bought and sold players. Moving early can save £0.1m, but waiting means you see
+more team news first.
+
+### Put it on your phone's home screen
+
+Open the site in your phone's browser, then:
+- **iPhone (Safari):** tap the Share button, then **Add to Home Screen**.
+- **Android (Chrome):** tap the ⋮ menu, then **Add to Home screen** (or **Install app**).
+
+It then opens full screen with its own icon, like an app.
 
 ### Deadline reminders
 
