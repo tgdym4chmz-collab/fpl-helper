@@ -120,7 +120,7 @@ export function mergeLive(liveByGw) {
   return out;
 }
 
-export function trimTeam({ entry, history, transfers, picks, picksEvent }) {
+export function trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds = [] }) {
   return {
     id: entry.id,
     name: entry.name,
@@ -134,6 +134,8 @@ export function trimTeam({ entry, history, transfers, picks, picksEvent }) {
     // Only the league names, ids and your rank — not other managers' details.
     leagues: (entry.leagues?.classic || [])
       .filter((l) => l.league_type === 'x') // 'x' = private (invitational) leagues
+      // If you've chosen leagues in config/team.json, only those are saved (the repo is public).
+      .filter((l) => !leagueIds.length || leagueIds.includes(l.id))
       .map((l) => ({ id: l.id, name: l.name, entry_rank: l.entry_rank, entry_last_rank: l.entry_last_rank })),
     history: history.current,
     past_seasons: history.past,

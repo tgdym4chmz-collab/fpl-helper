@@ -119,7 +119,7 @@ async function main() {
     // Transfers you've made for the NEXT gameweek only become public after its deadline.
     const picksEvent = entry.current_event || current?.id;
     const picks = picksEvent ? await getJson(`entry/${teamId}/event/${picksEvent}/picks/`) : null;
-    team = trimTeam({ entry, history, transfers, picks, picksEvent });
+    team = trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds: config.leagueIds || [] });
   } else {
     console.log('No team ID set in config/team.json, so skipping team data.');
   }

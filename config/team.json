@@ -1,6 +1,10 @@
 {
   "teamId": 2998584,
-  "leagueIds": [],
+  "leagueIds": [
+    215698,
+    611278,
+    611279
+  ],
   "notifyGithubUser": "tgdym4chmz-collab",
   "siteUrl": "https://tgdym4chmz-collab.github.io/fpl-helper/"
 }
