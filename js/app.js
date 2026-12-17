@@ -4,11 +4,16 @@ import { loadAll } from './data.js';
 import { ukDateTime, countdown, timeAgo, esc } from './format.js';
 import { renderSquad } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
+import { renderLineup } from './views/lineup.js';
+import { WEIGHTS } from '../config/weights.js';
+import { buildModel, projectAll } from './model/xp.js';
+
+const PROJECTION_GWS = 6; // how many gameweeks ahead to project
 
 const views = {
   squad: renderSquad,
   fixtures: fixturesView,
-  lineup: () => comingSoon('Starting XI and captain'),
+  lineup: renderLineup,
   transfers: () => comingSoon('Transfer suggestions'),
   chips: () => comingSoon('Chip planner'),
 };
@@ -50,6 +55,13 @@ function render() {
 async function start() {
   try {
     ctx = await loadAll();
+    // Work out expected points for every player for the next few gameweeks.
+    const from = ctx.nextEvent?.id ?? 38;
+    ctx.W = WEIGHTS;
+    ctx.model = buildModel(ctx, WEIGHTS);
+    ctx.projFrom = from;
+    ctx.projTo = Math.min(from + PROJECTION_GWS - 1, 38);
+    ctx.proj = projectAll(ctx.model, ctx.bootstrap.players, ctx.projFrom, ctx.projTo);
   } catch (err) {
     document.getElementById('deadline').textContent = 'Could not load data';
     document.getElementById('view').innerHTML = `<section class="card"><h2>Something went wrong</h2><p>${esc(err.message)}</p></section>`;

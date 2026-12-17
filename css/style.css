@@ -155,3 +155,21 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
   .card { padding: 10px; }
   .grid-wrap { margin: 0 -10px; padding: 0 10px; }
 }
+
+/* ---------- Lineup tab ---------- */
+.lu-row { border-top: 1px solid var(--line); }
+.lu-row:first-of-type { border-top: 0; }
+.lu-row summary { display: flex; align-items: center; gap: 6px; padding: 8px 0; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.lu-row summary::-webkit-details-marker { display: none; }
+.lu-row summary::after { content: '▸'; color: var(--muted); margin-left: 4px; }
+.lu-row[open] summary::after { content: '▾'; }
+.lu-row.flagged summary { background: linear-gradient(90deg, rgba(178, 106, 0, 0.09), transparent 60%); }
+.lu-row .xp { margin-left: auto; font-weight: 700; font-size: 1rem; min-width: 2.5em; text-align: right; }
+.reasons { margin: 0 0 6px; padding-left: 20px; font-size: 0.88rem; }
+.reasons .risk { color: var(--warn); list-style: none; margin-left: -18px; }
+.breakdown, .mini { border-collapse: collapse; font-size: 0.85rem; margin: 4px 0; }
+.breakdown td, .mini td, .mini th { padding: 2px 10px 2px 0; }
+.mini th { text-align: left; color: var(--muted); font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.todo { margin: 0; padding-left: 20px; }
+.todo li { margin: 4px 0; }

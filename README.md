@@ -13,7 +13,7 @@ using a team ID.
 |---|---|---|
 | Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
 | Fixtures | A colour-coded difficulty grid for the next 3, 6 or 8 gameweeks, sorted easiest first, with blank and double gameweeks | ✅ Built |
-| Lineup | Best XI, bench order, captain and vice-captain, with reasons | Stage 3 |
+| Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy, points hits, roll or use | Stage 4 |
 | Chips | The best gameweek for each chip you have left | Stage 5 |
 
@@ -59,6 +59,38 @@ saves a copy of the data in the repo.
 
 The private `my-team/` endpoint needs a login, so the site **estimates** free transfers and
 selling prices instead. You'll be able to correct these on the site.
+
+## The expected points (xP) model
+
+The code is in `js/model/xp.js`. **All the adjustable numbers are in `config/weights.js`**, and each one
+has a comment explaining what it does. Points per goal, assist, clean sheet and so on aren't in that
+file: they're read from the FPL game data, so they always match this season's rules (for example,
+10 points for a goalkeeper goal).
+
+For each player and each upcoming match, the model works through four questions:
+
+1. **Will he be available?**
+   - Uses FPL's injury flag and "chance of playing".
+   - Return dates in the news are read too. "Expected back 26 Dec" means 0% before that date and 75% after it.
+   - Doubtful players recover 25% per gameweek further ahead.
+   - "Unknown return date" means he's out for the whole projection.
+2. **Will he start, and for how long?**
+   - Based on his share of starts: the last 6 gameweeks count 70% and the whole season 30%.
+   - Also his average minutes per start, which gives the chance of playing 60+ minutes.
+3. **What will he do?**
+   - His rates per 90 minutes for expected goals, expected assists, defensive actions, saves, bonus and cards.
+   - Each rate blends the whole season with recent form.
+   - Players with few minutes are pulled towards the average for their position, so one lucky game doesn't count for too much.
+4. **Against whom?**
+   - Each team's attack and defence strength comes from real goals and expected goals per match.
+   - That sets the expected goals for each side in the fixture, with a boost for playing at home.
+   - Those numbers drive goals, assists, clean-sheet chance (`e^-(opponent's expected goals)`), goals-conceded deductions and saves.
+
+Defensive contribution points use the chance of reaching the threshold (10 actions for defenders, 12 for
+midfielders and forwards). A double gameweek adds both matches together, and a blank scores 0.
+
+On the Lineup tab, tap any player to see the full breakdown. The captain is the starter with the highest
+xP × (chance of playing)^1.5, so a doubtful player drops down the list.
 
 ## Running it on your own computer (optional)
 

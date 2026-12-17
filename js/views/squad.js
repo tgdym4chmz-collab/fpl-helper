@@ -59,6 +59,7 @@ function playerCard(ctx, pick, fromGw) {
           <span title="Current price">${price(p.now_cost)}${priceMove}</span>
           <span title="Average points over the last 30 days">Form <b>${p.form ?? '–'}</b></span>
           <span title="Total points this season">Pts <b>${p.total_points}</b></span>
+          <span title="Expected points next gameweek (see the Lineup tab for why)">xP <b>${ctx.proj?.get(p.id)?.gws[fromGw]?.xp.toFixed(1) ?? '–'}</b></span>
         </div>
       </div>
       <div class="fixtures-row" aria-label="Next fixtures">${fixtureChips(ctx, p.team, fromGw, FIXTURES_SHOWN)}</div>

@@ -16,7 +16,7 @@ const PLAYER_NUMBER_FIELDS = [
   'defensive_contribution', 'expected_goals_per_90', 'expected_assists_per_90',
   'expected_goals_conceded_per_90', 'saves_per_90', 'defensive_contribution_per_90',
   'starts_per_90', 'clean_sheets_per_90', 'cost_change_event', 'cost_change_start',
-  'transfers_in_event', 'transfers_out_event', 'penalties_order',
+  'transfers_in_event', 'transfers_out_event', 'penalties_order', 'ep_next',
   'corners_and_indirect_freekicks_order', 'direct_freekicks_order',
 ];
 

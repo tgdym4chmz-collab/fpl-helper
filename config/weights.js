@@ -1,0 +1,64 @@
+// ============================================================================
+//  FPL Helper: model settings
+// ============================================================================
+//  Every adjustable number the points model uses is in this file.
+//  Change a number, save, and refresh the site. Nothing else needs editing.
+//  Points values per goal, assist, clean sheet and so on are NOT here: they come
+//  from the FPL game data, so they always match this season's scoring rules.
+// ============================================================================
+
+export const WEIGHTS = {
+  // ---------------------------------------------------------------- Form
+  // How much to trust the last few gameweeks compared with the whole season.
+  // 0 = season only, 1 = recent games only. 0.35 leans on the season but
+  // still reacts to hot or cold streaks.
+  recentFormWeight: 0.35,
+
+  // ---------------------------------------------------------------- Small samples
+  // A player with few minutes is pulled towards the average for his position, so
+  // one lucky goal doesn't make him look like a superstar. This is how many
+  // "pretend average minutes" to add. Bigger = more cautious about small samples.
+  shrinkMinutes: 450,
+
+  // ---------------------------------------------------------------- Minutes
+  // Expected minutes when a player comes off the bench.
+  subMinutes: 20,
+  // Chance an unused regular comes on as a sub when he doesn't start.
+  subAppearanceChance: 0.35,
+  // How much the last 6 gameweeks count towards "will he start?" (vs the whole season).
+  recentStartsWeight: 0.7,
+
+  // ---------------------------------------------------------------- Injuries
+  // For gameweeks after the next one, how many percentage points a doubtful or
+  // injured player's chance of playing rises each week as he recovers.
+  injuryRecoveryPerGw: 25,
+  // Players flagged with no percentage (e.g. long-term injury) are treated as
+  // this chance of playing in the next gameweek.
+  unknownFlagChance: 0,
+
+  // ---------------------------------------------------------------- Fixtures
+  // Extra goals for playing at home (and fewer away). 1.10 = 10% more at home.
+  // This season so far: home teams score 1.55 a game, away teams 1.24.
+  homeAdvantage: 1.11,
+  // Team strength mixes real goals and expected goals (xG). 0 = xG only,
+  // 1 = actual goals only. xG is usually the better guide to the future.
+  actualGoalsWeight: 0.3,
+  // How much to trust each team's own numbers vs the league average.
+  // Bigger = more cautious (teams look more alike).
+  teamShrinkMatches: 6,
+
+  // ---------------------------------------------------------------- Defensive contributions
+  // Actions needed to earn defensive contribution points (FPL rules:
+  // defenders 10 clearances, blocks, interceptions and tackles; midfielders and
+  // forwards 12, including recoveries). Check the FPL rules page if this changes.
+  defconThreshold: { GKP: null, DEF: 10, MID: 12, FWD: 12 },
+
+  // ---------------------------------------------------------------- Captain
+  // A captain who might not play is risky. Captain score = xP × (chance of
+  // playing) ^ this number. 0 = ignore risk, 2 = strongly prefer nailed players.
+  captainRiskAversion: 1.5,
+
+  // ---------------------------------------------------------------- Flags
+  // A starter with less than this chance of starting gets a "rotation risk" warning.
+  rotationRiskBelow: 0.7,
+};
