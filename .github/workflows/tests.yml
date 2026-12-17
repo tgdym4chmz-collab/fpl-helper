@@ -1,0 +1,18 @@
+# Runs the tests whenever code is pushed, so a mistake in the rules is caught early.
+name: Tests
+
+on:
+  push:
+    paths-ignore:
+      - 'data/**'
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test

@@ -1,0 +1,12 @@
+{
+  "name": "fpl-helper",
+  "private": true,
+  "type": "module",
+  "description": "Personal Fantasy Premier League helper",
+  "scripts": {
+    "fetch": "node scripts/fetch-data.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

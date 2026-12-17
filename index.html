@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FPL Helper</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>FPL Helper</h1>
+      <div class="status">
+        <div id="deadline" class="deadline" aria-live="polite">Loading…</div>
+        <div id="updated" class="updated"></div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#squad" data-tab="squad">Squad</a>
+      <a href="#fixtures" data-tab="fixtures">Fixtures</a>
+      <a href="#lineup" data-tab="lineup">Lineup</a>
+      <a href="#transfers" data-tab="transfers">Transfers</a>
+      <a href="#chips" data-tab="chips">Chips</a>
+    </nav>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <footer class="footer">
+    Personal, non-commercial helper using public FPL data. Not affiliated with the Premier League.
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

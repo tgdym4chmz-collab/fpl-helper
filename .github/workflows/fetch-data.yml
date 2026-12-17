@@ -1,0 +1,51 @@
+# Downloads fresh FPL data and saves it in the data/ folder.
+# It wakes up every hour, but the script only downloads when it's worth it:
+# every 6 hours normally, every hour in the 24 hours before a deadline,
+# just after a deadline, and after the overnight price changes.
+name: Fetch FPL data
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # every hour at 17 minutes past (GitHub's timer can run a little late)
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+    inputs:
+      force:
+        description: 'Fetch now, even if not due'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch data
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
+            node scripts/fetch-data.mjs
+          else
+            node scripts/fetch-data.mjs --if-due
+          fi
+      - name: Save data if it changed
+        run: |
+          git config user.name "fpl-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No new data."
+          else
+            git commit -m "Update FPL data ($(date -u +'%Y-%m-%d %H:%M') UTC)"
+            git pull --rebase
+            git push
+          fi
