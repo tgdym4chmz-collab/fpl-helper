@@ -10,9 +10,12 @@ async function load(name, optional = false) {
 }
 
 export async function loadAll() {
-  const [meta, bootstrap, fixtures, recent, team, rivals, lastSeason] = await Promise.all([
-    load('meta.json'), load('bootstrap.json'), load('fixtures.json'), load('recent.json'),
-    load('team.json', true), load('rivals.json', true), load('last-season.json', true),
+  const meta = await load('meta.json');
+  const [bootstrap, fixtures, recent, team, rivals, lastSeason] = await Promise.all([
+    load('bootstrap.json'), load('fixtures.json'), load('recent.json'),
+    meta.teamStatus && meta.teamStatus !== 'ok' && meta.teamStatus !== 'no-squad' ? null : load('team.json', true),
+    load('rivals.json', true),
+    meta.hasLastSeason ? load('last-season.json', true) : null, // only exists after a season has ended
   ]);
   const playersById = new Map(bootstrap.players.map((p) => [p.id, p]));
   const teamsById = new Map(bootstrap.teams.map((t) => [t.id, t]));

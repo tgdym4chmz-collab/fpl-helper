@@ -201,6 +201,69 @@ function seasonCard(ctx) {
   </section>`;
 }
 
+// While a gameweek is being played: your points so far, from the latest data
+// download (hourly near deadlines, otherwise every few hours — not minute by minute).
+export function liveScore(ctx) {
+  const ev = ctx.currentEvent;
+  const t = ctx.team;
+  if (!ev || !t || t.picks_event !== ev.id || !ctx.recent?.gameweeks?.includes(ev.id)) return null;
+  const F = Object.fromEntries(ctx.recent.fields.map((f, i) => [f, i]));
+  const finishedTeams = new Set();
+  const teamGames = new Map();
+  for (const f of ctx.fixtures.filter((x) => x.event === ev.id)) {
+    for (const team of [f.team_h, f.team_a]) {
+      const g = teamGames.get(team) || { total: 0, done: 0 };
+      g.total++; if (f.finished) g.done++;
+      teamGames.set(team, g);
+    }
+  }
+  for (const [team, g] of teamGames) if (g.total === g.done) finishedTeams.add(team);
+  let points = 0;
+  let toPlay = 0;
+  const rows = [];
+  for (const pk of t.picks) {
+    const p = ctx.playersById.get(pk.element);
+    const r = (ctx.recent.players[pk.element] || []).find((x) => x[F.gw] === ev.id);
+    const pts = r ? r[F.points] : 0;
+    const mins = r ? r[F.minutes] : 0;
+    if (pk.multiplier > 0) {
+      points += pts * pk.multiplier;
+      if (p && teamGames.has(p.team) && !finishedTeams.has(p.team)) toPlay++;
+    }
+    rows.push({ id: pk.element, name: p?.web_name ?? '?', pts, mins, mult: pk.multiplier, starting: pk.position <= 11 });
+  }
+  const hits = t.entry_history?.event_transfers_cost || 0;
+  return { gw: ev.id, points: points - hits, hits, toPlay, rows, average: ev.average_entry_score, finished: ev.finished };
+}
+
+function liveCard(ctx) {
+  const l = liveScore(ctx);
+  if (!l || l.finished) return '';
+  const top = l.rows.filter((r) => r.mult > 0).sort((a, b) => b.pts * b.mult - a.pts * a.mult).slice(0, 4)
+    .map((r) => `${esc(r.name)} ${r.pts * r.mult}${r.mult > 1 ? ' (C)' : ''}`).join(', ');
+  return `<section class="card">
+    <h2>GW${l.gw} so far</h2>
+    <div class="stats-grid">
+      <div><span>Your points</span><b>${l.points}</b></div>
+      ${l.average ? `<div><span>Average</span><b>${l.average}</b></div>` : ''}
+      <div><span>Players still to play</span><b>${l.toPlay}</b></div>
+    </div>
+    <p class="small">Top scorers: ${top || '–'}${l.hits ? `. Includes −${l.hits} for hits` : ''}.</p>
+    <p class="muted small">From the last data update (${timeAgo(ctx.meta.updatedAt)}), not live minute by minute. Bonus points are added after each match, and automatic substitutions aren't included.</p>
+  </section>`;
+}
+
+// Between the deadline passing and the next data update, there's nothing to do yet.
+function deadlinePassedCard(ctx, my) {
+  const ev = ctx.nextEvent;
+  const done = my.made.map((m) => `${esc(ctx.playersById.get(m.out)?.web_name)} → ${esc(ctx.playersById.get(m.in)?.web_name)}`);
+  return `<section class="card this-week">
+    <h2>The GW${ev.id} deadline has passed</h2>
+    <p>Nothing more to do for GW${ev.id}. ${done.length ? `You told the site you made: ${done.join(', ')}. ` : ''}Your new squad becomes public now,
+      and the site will pick it up at the next data update (usually within the hour). Then this page shows your GW${ev.id + 1} plan.</p>
+  </section>`;
+}
+
 function howCard(ctx) {
   const next = nextRefresh(ctx);
   const nextText = next ? `next due about <b>${ukDateTime(next.toISOString())}</b>` : 'next update due soon';
@@ -250,8 +313,11 @@ function render(ctx) {
     return `<section class="card"><h2>Something went wrong</h2><p>${esc(err.message)}</p></section>`;
   }
   shown = a;
-  if (!a) return howCard(ctx);
-  return newsCard(ctx, { compact: true }) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  if (!a) return liveCard(ctx) + howCard(ctx);
+  if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
+    return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  }
+  return newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {

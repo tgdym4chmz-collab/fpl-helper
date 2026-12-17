@@ -178,6 +178,7 @@ async function main() {
     season,
     phase,
     teamStatus,
+    hasLastSeason: await exists(path.join(DATA, 'last-season.json')) || isSeasonComplete(bootstrap.events),
     currentEvent: current?.id ?? null,
     nextEvent: next?.id ?? null,
     nextDeadline: next?.deadline_time ?? null,
