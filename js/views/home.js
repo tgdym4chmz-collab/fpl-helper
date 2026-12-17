@@ -46,6 +46,13 @@ function priceHint(ctx, a) {
     ${tabLink('transfers', 'Price watch')}</div>`;
 }
 
+function captainFixture(ctx, a) {
+  const fx = ctx.proj.get(a.lineup.captain.id)?.gws[a.gw]?.fixtures || [];
+  if (!fx.length) return '';
+  const f = fx[0];
+  return `. ${fx.length > 1 ? 'Two matches this week' : `${f.home ? 'At home to' : 'Away at'} ${ctx.teamsById.get(f.opponent)?.name ?? '?'}`}`;
+}
+
 function stepsCard(ctx, my, a) {
   const deadline = ctx.nextEvent;
   const left = countdown(deadline.deadline_time);
@@ -72,7 +79,8 @@ function stepsCard(ctx, my, a) {
     <h2>Before the GW${a.gw} deadline <span class="muted small">${left ? `${left} left` : 'passed'} · ${ukDateTime(deadline.deadline_time)}</span></h2>
     <ol class="todo">
       ${transfers}
-      <li><b>Captain:</b> ${esc(a.lineup.captain.name)} · <b>Vice:</b> ${esc(a.lineup.vice.name)}</li>
+      <li><b>Captain:</b> ${esc(a.lineup.captain.name)} · <b>Vice:</b> ${esc(a.lineup.vice.name)}
+        <div class="small muted">${esc(a.lineup.captain.name)} is expected to score ${a.lineup.captain.xp.toFixed(1)} (so ${(a.lineup.captain.xp * 2).toFixed(1)} as captain), against ${a.lineup.vice.xp.toFixed(1)} for ${esc(a.lineup.vice.name)}${captainFixture(ctx, a)}.${a.lineup.captain.xp - a.lineup.vice.xp < 0.5 ? ` It's a close call, so either is fine; check team news before the deadline.` : ''}</div></li>
       <li><b>Starting XI</b> (${a.lineup.formation}). <b>Bench order:</b> ${a.lineup.bench.map((p) => esc(p.name)).join(', ')}. ${tabLink('lineup', 'Details')}</li>
       <li><b>Chip:</b> ${chipNow ? `play your <b>${chipNow.label}</b>. ${tabLink('chips', 'Why')}` : 'none this week.'}</li>
       <li><b>A few hours before the deadline:</b> check this page again in case of injury news.</li>
