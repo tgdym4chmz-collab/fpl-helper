@@ -15,7 +15,7 @@ using a team ID.
 | Fixtures | A colour-coded difficulty grid for the next 3, 6 or 8 gameweeks, sorted easiest first, with blank and double gameweeks | ✅ Built |
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, and corrections to estimates | ✅ Built |
-| Chips | The best gameweek for each chip you have left | Stage 5 |
+| Chips | The best gameweek for each chip you have left, or hold, with a suggested Free Hit team | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
 
@@ -119,6 +119,39 @@ after the deadline.
 - **Selling prices:** the price you paid (from your transfer history) plus half of any rise, rounded down.
 - **Transfers already made:** FPL only shows your new squad after the deadline. Enter the transfers
   you've made and every tab will use your real squad.
+
+## How chips are planned
+
+The code is in `js/model/chips.js` and `js/model/optimise.js`. The planner looks 12 gameweeks ahead
+(`chipPlannerGws`).
+
+**What each chip is worth in each gameweek** (using your current squad):
+
+| Chip | Worth |
+|---|---|
+| Bench Boost | your bench's expected points |
+| Triple Captain | your captain's expected points again |
+| Free Hit | the best squad you could afford for that one week, minus your own squad |
+| Wildcard | the best squad for the 6 weeks from then, minus your own squad, over those weeks |
+
+**The best squad** is built by the code in `optimise.js`:
+1. Fill the bench with the cheapest players.
+2. Pick the highest-scoring XI, keeping to 3 per club.
+3. Make the least costly downgrades until it fits the budget.
+4. Spend whatever is left on upgrades.
+
+It tries every formation and keeps the best.
+
+**The plan** picks a gameweek for each chip, keeping to this season's rules:
+- each chip only inside its own window (GW1–19 or GW20–38, taken from the FPL game data)
+- one chip per gameweek
+- no Free Hit in back-to-back weeks (GW19 and GW20)
+
+A chip that expires soon is always played in its best week. A chip that can be used after the
+gameweeks we can see is **held**, unless a week in view beats what it's likely to be worth later
+in a double or blank gameweek. That's the larger of `chipHoldValue` and your normal weekly value
+for the chip × `chipDoubleMultiplier`. When FPL announces blank and double gameweeks, they show up
+in the fixtures and the plan updates by itself.
 
 ## Running it on your own computer (optional)
 

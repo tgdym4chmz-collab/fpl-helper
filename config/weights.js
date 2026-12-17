@@ -77,6 +77,20 @@ export const WEIGHTS = {
   shortlistPerPlayer: 8,
   pairPoolSize: 40,
 
+  // ---------------------------------------------------------------- Chips
+  // How many gameweeks ahead the chip planner looks.
+  chipPlannerGws: 12,
+  // A chip that can still be used after the gameweeks we can see is "held" unless
+  // a gameweek in view beats this many points. These are rough values for a
+  // typical double or blank gameweek later in the season, when chips usually
+  // score most. Chips that expire soon (e.g. first-half chips by GW19) are always
+  // used in their best week, since an unused chip is worth nothing.
+  chipHoldValue: { bboost: 12, '3xc': 9, freehit: 14, wildcard: 20 },
+  // Holding is also worth at least your normal weekly value for that chip × this.
+  // A double gameweek typically gives around 1.7× a normal week's points (not every
+  // player gets two matches).
+  chipDoubleMultiplier: 1.7,
+
   // ---------------------------------------------------------------- Flags
   // A starter with less than this chance of starting gets a "rotation risk" warning.
   rotationRiskBelow: 0.7,

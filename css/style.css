@@ -201,3 +201,16 @@ button.link { background: none; border: 0; color: var(--accent); text-decoration
 @media (prefers-color-scheme: dark) { button.link { color: #d9a8e0; } }
 h3 { font-size: 0.95rem; margin: 14px 0 4px; }
 details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
+
+/* ---------- Chips tab ---------- */
+.plan-row { border-top: 1px solid var(--line); padding: 8px 0; }
+.plan-row:first-of-type { border-top: 0; }
+.plan-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.plan-when { margin-left: auto; }
+.plan-row.go .plan-when { color: var(--ok); font-weight: 600; }
+.plan-row .xp { font-weight: 700; }
+.plan-row p { margin: 4px 0; }
+.chip-table td.planned { background: rgba(0, 168, 107, 0.18); font-weight: 700; }
+.tag-d, .tag-b { font-size: 0.6rem; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-left: 2px; }
+.tag-d { background: var(--accent-2); color: #fff; }
+.tag-b { background: var(--line); color: var(--muted); }

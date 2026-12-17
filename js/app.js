@@ -6,6 +6,7 @@ import { renderSquad } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
 import { renderLineup } from './views/lineup.js';
 import { transfersView } from './views/transfers.js';
+import { chipsView } from './views/chips.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 
@@ -16,12 +17,8 @@ const views = {
   fixtures: fixturesView,
   lineup: renderLineup,
   transfers: transfersView,
-  chips: () => comingSoon('Chip planner'),
+  chips: chipsView,
 };
-
-function comingSoon(name) {
-  return `<section class="card"><h2>${name}</h2><p class="muted">Coming in a later build stage.</p></section>`;
-}
 
 let ctx = null;
 
