@@ -337,3 +337,7 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 }
 .ch-tip-h { color: var(--muted); font-size: 0.7rem; }
 .ch-tip b { margin-right: 2px; }
+.compare th { text-align: left; white-space: nowrap; }
+.compare thead th { vertical-align: bottom; }
+.compare td.best { background: #e3f5ea; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .compare td.best { background: #1d3a2a; } }

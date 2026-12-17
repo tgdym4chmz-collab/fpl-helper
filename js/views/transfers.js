@@ -7,6 +7,7 @@ import { mySquad, loadSettings, saveSettings, clearSettings } from '../settings.
 import { fixtureChips } from './squad.js';
 import { namesFor } from './lineup.js';
 import { marketTrend, marketMovers, nextPriceChange, TREND_TEXT } from '../model/market.js';
+import { compareCard, bindCompare } from './compare.js';
 import { decisionProjections, modeControl, bindModeControl, modeNote } from '../prefs.js';
 
 const state = { position: 'ALL' };
@@ -209,6 +210,7 @@ function render(ctx) {
       ${singlesList(ctx, res)}
       <p class="muted small">Gains are for your whole team (lineup and captain re-picked each week), not just the two players. Only transfers you can afford, within the 3-per-club limit.</p>
     </section>
+    ${compareCard(ctx, res.choice.result?.moves?.[0] ? [res.choice.result.moves[0].out.id, res.choice.result.moves[0].in.id] : [res.singles[0]?.moves[0].out.id, res.singles[0]?.moves[0].in.id])}
     ${myNumbers(ctx, my)}`;
 }
 
@@ -217,6 +219,7 @@ function bind(root, ctx, rerender) {
   const update = (fn) => { const s = loadSettings(gw); fn(s); saveSettings(s); rerender(); };
 
   bindModeControl(root, rerender);
+  bindCompare(root, ctx, rerender);
   root.querySelector('[data-ctl="position"]')?.addEventListener('change', (e) => { state.position = e.target.value; rerender(); });
   root.querySelectorAll('[data-set]').forEach((el) => el.addEventListener('change', () => update((s) => {
     const v = el.value === '' ? null : Number(el.value);
