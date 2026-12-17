@@ -10,6 +10,7 @@ import { isFetchDue } from '../../scripts/lib/schedule.mjs';
 import { chipProjection } from './chips.js';
 import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
+import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
 import { squadForGw } from './lineup.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
@@ -161,6 +162,45 @@ function leaguesCard(ctx) {
     <p class="muted small">${tabLink('rivals', 'Rivals')}: who owns what, and your differentials. To aim advice at winning one league, use "Advice for" on the Lineup or Transfers tab.</p></section>`;
 }
 
+// Your season so far: points against the average, and overall rank, week by week.
+function seasonCard(ctx) {
+  const h = (ctx.team?.history || []).slice().sort((a, b) => a.event - b.event);
+  if (h.length < 2) return '';
+  const avgOf = new Map(ctx.bootstrap.events.map((e) => [e.id, e.average_entry_score]));
+  const xs = h.map((r) => r.event);
+  const mine = h.map((r) => r.points - (r.event_transfers_cost || 0));
+  const avg = h.map((r) => avgOf.get(r.event) ?? null);
+  const ranks = h.map((r) => r.overall_rank);
+  const last = h[h.length - 1];
+  const beat = mine.filter((v, i) => avg[i] != null && v > avg[i]).length;
+  const best = h.reduce((a, r) => (r.points > a.points ? r : a), h[0]);
+  const bench = h.reduce((a, r) => a + (r.points_on_bench || 0), 0);
+  const hits = h.reduce((a, r) => a + (r.event_transfers_cost || 0), 0);
+  const total = ctx.bootstrap.total_players;
+  const topPct = total ? Math.max(0.1, (last.overall_rank / total) * 100) : null;
+  const rows = h.map((r, i) => `<tr><td>GW${r.event}</td><td class="num">${mine[i]}</td><td class="num">${avg[i] ?? '–'}</td><td class="num">${r.overall_rank?.toLocaleString('en-GB') ?? '–'}</td></tr>`).join('');
+  return `<section class="card viz-root">
+    <h2>Your season</h2>
+    <div class="stats-grid">
+      <div><span>Total points</span><b>${last.total_points}</b></div>
+      <div><span>Overall rank</span><b>${last.overall_rank?.toLocaleString('en-GB')}</b></div>
+      ${topPct ? `<div><span>That's the top</span><b>${topPct < 1 ? topPct.toFixed(1) : Math.round(topPct)}%</b></div>` : ''}
+    </div>
+    <h3 class="small">Points each gameweek (after hits)</h3>
+    ${lineChart({ id: 'pts', xs, series: [{ name: 'You', values: mine, cls: 's1' }, { name: 'Average', values: avg, cls: 'ref', dashed: true }], label: 'Your points each gameweek compared with the average manager' })}
+    <h3 class="small">Overall rank (higher up = better)</h3>
+    ${lineChart({ id: 'rank', xs, series: [{ name: 'Rank', values: ranks, cls: 's1' }], invert: true, log: true, fmt: compactNumber, label: 'Your overall rank each gameweek' })}
+    <ul class="small">
+      <li>You beat the average in <b>${beat} of ${h.length}</b> gameweeks. Best: <b>${best.points}</b> in GW${best.event}.</li>
+      <li>Points left on your bench: <b>${bench}</b> (the lineup advice aims to keep this low).</li>
+      <li>Points spent on hits: <b>${hits}</b>.</li>
+    </ul>
+    <details><summary>Show as a table</summary>
+      <div class="grid-wrap"><table class="mini wide"><thead><tr><th>GW</th><th class="num">You</th><th class="num">Average</th><th class="num">Overall rank</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </details>
+  </section>`;
+}
+
 function howCard(ctx) {
   const next = nextRefresh(ctx);
   const nextText = next ? `next due about <b>${ukDateTime(next.toISOString())}</b>` : 'next update due soon';
@@ -211,10 +251,11 @@ function render(ctx) {
   }
   shown = a;
   if (!a) return howCard(ctx);
-  return newsCard(ctx, { compact: true }) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
+  return newsCard(ctx, { compact: true }) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
+  bindCharts(root);
   root.querySelectorAll('[data-team]').forEach((b) => b.addEventListener('click', () => {
     teamView = b.dataset.team;
     rerender();

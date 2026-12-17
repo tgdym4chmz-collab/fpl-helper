@@ -308,3 +308,32 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .trend { font-size: 0.8rem; margin-top: 4px; }
 .trend.up, .trend.up2 { color: var(--ok); }
 .trend.down, .trend.down2 { color: var(--bad); }
+
+/* ---------------------------------------------------------------- Charts */
+.viz-root { --series-1: #257de0; --ref: #8a8f98; --grid: #e6e8eb; --axis: #6b7078; }
+@media (prefers-color-scheme: dark) { .viz-root { --series-1: #338ced; --ref: #8d9199; --grid: #2e3238; --axis: #9c9c9c; } }
+.chart { margin: 4px 0 10px; }
+.ch-box { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.ch-grid { stroke: var(--grid); stroke-width: 1; }
+.ch-axis { fill: var(--axis); font-size: 9px; }
+.ch-end { fill: var(--text); font-size: 9.5px; font-weight: 600; }
+.ch-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-line.s1 { stroke: var(--series-1); }
+.ch-line.ref { stroke: var(--ref); }
+.ch-line.dashed { stroke-dasharray: 4 3; }
+.ch-dot.s1 { fill: var(--series-1); stroke: var(--card); stroke-width: 2; }
+.ch-dot.ref { fill: var(--ref); stroke: var(--card); stroke-width: 2; }
+.ch-cross { stroke: var(--axis); stroke-width: 1; }
+.ch-hit { fill: transparent; cursor: crosshair; outline: none; }
+.ch-legend { display: flex; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-bottom: 2px; }
+.ch-key { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+.ch-key.s1 { border-color: var(--series-1); }
+.ch-key.ref { border-color: var(--ref); }
+.ch-key.dashed { border-top-style: dashed; }
+.ch-tip {
+  position: absolute; top: 0; min-width: 100px; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 8px; font-size: 0.75rem; box-shadow: 0 2px 6px rgba(0,0,0,.15); pointer-events: none;
+}
+.ch-tip-h { color: var(--muted); font-size: 0.7rem; }
+.ch-tip b { margin-right: 2px; }
