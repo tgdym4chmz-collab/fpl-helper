@@ -224,11 +224,14 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .chiptag { display: inline-block; font-size: 0.6rem; font-weight: 700; padding: 0 3px; margin: 1px 1px 0 0; border-radius: 3px; background: var(--accent-2); color: #fff; }
 .league td .small { font-size: 0.75rem; }
 
-/* Small phones: fit all six tabs across */
+/* Small phones: fit the tabs across (they scroll sideways if the screen is very narrow) */
 @media (max-width: 420px) {
   .tabs { padding: 0 2px; gap: 0; justify-content: space-between; }
-  .tabs a { padding: 8px 5px; font-size: 0.85rem; }
+  .tabs a { padding: 8px 4px; font-size: 0.8rem; }
 }
+.todo li.done { color: var(--ok); }
+.todo li.done div { color: var(--text); }
+.todo ul { margin: 4px 0; }
 .mode-note { background: #f1e6f2; border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; }
 @media (prefers-color-scheme: dark) { .mode-note { background: #33233a; } }
 

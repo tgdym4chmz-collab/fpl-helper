@@ -46,7 +46,7 @@ async function main() {
   ]);
   const team = await readJson('data/team.json').catch(() => null);
   const lastSeason = await readJson('data/last-season.json').catch(() => null);
-  const advice = weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, WEIGHTS);
+  const advice = weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, WEIGHTS, { aheadWeeks: 4 });
   if (!advice) { console.log('No upcoming deadline, or no squad yet: nothing to do.'); return; }
   const season = seasonLabel(bootstrap.events);
   const fp = adviceFingerprint(advice);

@@ -1,0 +1,175 @@
+// The "Home" tab: the plan in plain words. What to do before the next deadline,
+// the plan for the weeks after, chips, leagues, and how the site works.
+// The other tabs have the details and the reasons.
+
+import { esc, price, ukDateTime, countdown, timeAgo } from '../format.js';
+import { mySquad, loadSettings, saveSettings } from '../settings.js';
+import { weeklyAdvice } from '../model/advice.js';
+import { describeStep } from '../model/plan.js';
+import { isFetchDue } from '../../scripts/lib/schedule.mjs';
+import { chipProjection } from './chips.js';
+
+const AHEAD_WEEKS = 5;
+let shown = null; // the advice on screen, for the "I've made these" button
+
+const tabLink = (tab, text) => `<a href="#${tab}">${text}</a>`;
+
+/** When the scheduled job will next download data (it runs at 17 minutes past each hour). */
+export function nextRefresh(ctx, now = new Date()) {
+  const deadlines = ctx.bootstrap.events.map((e) => e.deadline_time);
+  const priceChangeTimes = ctx.bootstrap.rules.price_change_deadlines || [];
+  for (let h = 0; h < 48; h++) {
+    const t = new Date(now);
+    t.setUTCMinutes(17, 0, 0);
+    t.setUTCHours(t.getUTCHours() + h);
+    if (t <= now) continue;
+    if (isFetchDue({ now: t, lastUpdated: ctx.meta.updatedAt, deadlines, priceChangeTimes }).due) return t;
+  }
+  return null;
+}
+
+function stepsCard(ctx, my, a) {
+  const deadline = ctx.nextEvent;
+  const left = countdown(deadline.deadline_time);
+  const done = my.made.map((m) => `${esc(ctx.playersById.get(m.out)?.web_name)} → <b>${esc(ctx.playersById.get(m.in)?.web_name)}</b>`);
+  const sug = a.transfers.moves.map((m) => `Sell <b>${esc(m.outName)}</b>, buy <b>${esc(m.inName)}</b> (${esc(m.inTeam)}, ${price(m.price)})`);
+
+  let transfers;
+  if (done.length) {
+    transfers = `<li class="done">✅ <b>Transfers done:</b> ${done.join(', ')}. <button class="link" data-act="undo-made">Undo</button>
+      ${sug.length ? `<div>Also worth doing: ${sug.join('; ')}${a.transfers.hits ? ` (includes a −${a.transfers.hitCost} hit)` : ''}.</div>` : ''}</li>`;
+  } else if (sug.length) {
+    transfers = `<li><b>Transfers</b> (${my.ft} free):<ul>${sug.map((t) => `<li>${t}</li>`).join('')}</ul>
+      ${a.transfers.hits ? `<div class="risk small">Includes a −${a.transfers.hitCost} points hit; the gain still beats it.</div>` : ''}
+      <div class="small">Expected gain: ${a.transfers.gain1.toFixed(1)} pts this week, ${a.transfers.gain6.toFixed(1)} over 6 weeks.</div>
+      <button data-act="made-all">I've made ${sug.length > 1 ? 'these transfers' : 'this transfer'}</button>
+      <span class="muted small">(or ${tabLink('transfers', 'enter different ones')})</span></li>`;
+  } else {
+    transfers = `<li><b>Transfers:</b> none. Save your transfer${my.ft === 1 ? '' : 's'}: you'll have ${Math.min(my.maxFt, my.ft + 1)} next week.</li>`;
+  }
+
+  const chipNow = a.chips.find((c) => c.gw === a.gw);
+  return `<section class="card this-week">
+    <h2>Before the GW${a.gw} deadline <span class="muted small">${left ? `${left} left` : 'passed'} · ${ukDateTime(deadline.deadline_time)}</span></h2>
+    <ol class="todo">
+      ${transfers}
+      <li><b>Captain:</b> ${esc(a.lineup.captain.name)} · <b>Vice:</b> ${esc(a.lineup.vice.name)}</li>
+      <li><b>Starting XI</b> (${a.lineup.formation}). <b>Bench order:</b> ${a.lineup.bench.map((p) => esc(p.name)).join(', ')}. ${tabLink('lineup', 'Details')}</li>
+      <li><b>Chip:</b> ${chipNow ? `play your <b>${chipNow.label}</b>. ${tabLink('chips', 'Why')}` : 'none this week.'}</li>
+      <li><b>A few hours before the deadline:</b> check this page again in case of injury news.</li>
+    </ol>
+    ${a.flagged.length ? `<p class="small">⚠️ Keep an eye on: ${a.flagged.map((f) => `<b>${esc(f.name)}</b> (${esc(f.news || 'flagged')})`).join('; ')}</p>` : ''}
+    <p class="muted small">FPL keeps your changes private until the deadline, so the site can't see them until then.
+      ${done.length ? '' : `When you've made your transfers, tap the button above: everything else (lineup, captain, the plan below) then updates to match your new squad.`}</p>
+  </section>`;
+}
+
+function aheadCard(a) {
+  if (!a.ahead.length) return '';
+  const rows = a.ahead.map((st) => `<tr><td>GW${st.gw}</td><td>${esc(describeStep(st))}</td></tr>`).join('');
+  return `<section class="card">
+    <h2>The plan for the next few weeks</h2>
+    <div class="grid-wrap"><table class="mini wide"><tbody>${rows}</tbody></table></div>
+    <p class="muted small">Not just week by week: each week's transfers are chosen looking 6 weeks ahead, and the plan
+      weighs making a move now against saving the transfer so you have 2 later. It's worked out again every time the data
+      updates, so later weeks will change as injuries, form and prices change. Only this week's step is a firm recommendation.</p>
+  </section>`;
+}
+
+function chipsCard(a) {
+  if (!a.chips.length) return '';
+  const lines = a.chips.map((c) => {
+    if (c.gw) return `<li><b>${c.label}</b> (GW${c.start}–${c.stop}): play in <b>GW${c.gw}</b></li>`;
+    if (c.hold) return `<li><b>${c.label}</b> (GW${c.start}–${c.stop}): hold for a double or blank gameweek</li>`;
+    return `<li><b>${c.label}</b> (GW${c.start}–${c.stop}): no good week yet</li>`;
+  }).join('');
+  return `<section class="card"><h2>Chips</h2><ul class="small">${lines}</ul>
+    <p class="muted small">${tabLink('chips', 'Season chip map and reasons')}</p></section>`;
+}
+
+function leaguesCard(ctx) {
+  const leagues = ctx.rivals?.leagues || [];
+  if (!leagues.length) return '';
+  const lines = leagues.map((l) => {
+    const me = l.entries.find((e) => e.me);
+    if (!me) return '';
+    const first = l.entries[0];
+    const second = l.entries.find((e) => e.rank === 2);
+    const gap = me.rank === 1
+      ? (second ? `${me.total - second.total} pts clear` : 'top')
+      : `${first.total - me.total} pts behind 1st`;
+    return `<li><b>${esc(l.name.trim())}</b>: ${me.rank}${['th', 'st', 'nd', 'rd'][me.rank % 100 > 10 && me.rank % 100 < 14 ? 0 : me.rank % 10] || 'th'} of ${l.size}, ${gap}</li>`;
+  }).join('');
+  return `<section class="card"><h2>Your leagues</h2><ul class="small">${lines}</ul>
+    <p class="muted small">${tabLink('rivals', 'Rivals')}: who owns what, and your differentials. To aim advice at winning one league, use "Advice for" on the Lineup or Transfers tab.</p></section>`;
+}
+
+function howCard(ctx) {
+  const next = nextRefresh(ctx);
+  const nextText = next ? `next due about <b>${ukDateTime(next.toISOString())}</b>` : 'next update due soon';
+  return `<section class="card">
+    <h2>How this site works</h2>
+    <p class="small">Data last downloaded from FPL <b>${timeAgo(ctx.meta.updatedAt)}</b>; ${nextText} (GitHub can run it up to about half an hour late).</p>
+    <details><summary>When the data updates</summary>
+      <ul class="small">
+        <li>Every 6 hours normally.</li>
+        <li>Every hour in the 24 hours before a deadline, to catch injury news.</li>
+        <li>Just after each deadline: that's when your new squad and transfers become public, and the site picks them up by itself.</li>
+        <li>After FPL's overnight price changes.</li>
+      </ul>
+      <p class="muted small">Between updates, the site uses what you tell it (the "I've made these" button, or the Transfers tab's "Your numbers"). That's saved in this browser only.</p>
+    </details>
+    <details><summary>Your weekly routine</summary>
+      <ol class="small">
+        <li>About a day before the deadline (a reminder issue also appears on GitHub then), open this page.</li>
+        <li>Make the transfers in the FPL app, then tap "I've made these transfers".</li>
+        <li>Set your captain, vice-captain and bench order as shown.</li>
+        <li>Play a chip if it says so.</li>
+        <li>A few hours before the deadline, check again for late injury news.</li>
+      </ol>
+    </details>
+    <details><summary>What the other tabs are for</summary>
+      <ul class="small">
+        <li><b>Squad:</b> your 15 players, prices, form, fixtures and injury news.</li>
+        <li><b>Fixtures:</b> who plays whom up to the end of the season, and which teams to target when.</li>
+        <li><b>Lineup:</b> best XI, bench order and captain, with each player's points worked out.</li>
+        <li><b>Transfers:</b> the options compared, and where to correct free transfers, bank and selling prices.</li>
+        <li><b>Chips:</b> the season chip plan and when each chip is worth most.</li>
+        <li><b>Rivals:</b> your mini-leagues, rivals' captains, chips and differentials.</li>
+      </ul>
+    </details>
+  </section>`;
+}
+
+function render(ctx) {
+  const my = mySquad(ctx);
+  let a;
+  try {
+    a = weeklyAdvice(ctx, ctx.W, {
+      squad: my.squad, ft: my.ft, bank: my.bank, sellPrices: my.sellPrices,
+      proj: chipProjection(ctx).proj, aheadWeeks: AHEAD_WEEKS,
+    });
+  } catch (err) {
+    return `<section class="card"><h2>Something went wrong</h2><p>${esc(err.message)}</p></section>`;
+  }
+  shown = a;
+  if (!a) return howCard(ctx);
+  return stepsCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
+}
+
+function bind(root, ctx, rerender) {
+  root.querySelector('[data-act="made-all"]')?.addEventListener('click', () => {
+    const s = loadSettings(ctx.nextEvent?.id);
+    s.made = [...(s.made || []), ...shown.transfers.moves.map((m) => ({ out: m.out, in: m.in }))];
+    saveSettings(s);
+    rerender();
+  });
+  root.querySelector('[data-act="undo-made"]')?.addEventListener('click', () => {
+    const s = loadSettings(ctx.nextEvent?.id);
+    s.made = [];
+    saveSettings(s);
+    rerender();
+  });
+}
+
+export const homeView = { render, bind };

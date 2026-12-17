@@ -11,6 +11,7 @@ using a team ID.
 
 | Tab | What it shows | Status |
 |---|---|---|
+| Home | The plan in plain words: what to do before the next deadline (with an "I've made these transfers" button), the plan for the next 5 weeks, chips, your leagues, and how the site works | ✅ Built |
 | Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
 | Fixtures | A fixture planner up to the end of the season (3, 6, 8, 12 gameweeks or the rest of the season), rated by FPL difficulty or by the points model for attackers or defenders, plus the best teams to target in each 4-week block | ✅ Built |
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
@@ -19,7 +20,23 @@ using a team ID.
 | Rivals | Your mini-leagues: gaps, rivals' captains and chips left, players they own that you don't, your differentials, projected points | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
-The Squad tab starts with **This week's plan**: transfers, captain, bench and chip in one list.
+The **Home** tab is the place to start each week. The other tabs have the details and reasons.
+
+### Thinking ahead, not just week by week
+
+Each week's transfers are chosen by looking 6 gameweeks ahead, and the search compares making a move
+now with saving the transfer for later. On top of that, the Home tab plans the **next 5 weeks**: it
+applies this week's moves, then works out next week's from the squad, bank and free transfers you'd
+have by then, and so on, following the chip plan (a Free Hit week leaves your squad alone; a Wildcard
+rebuilds it). The code is in `js/model/plan.js`. Only this week's step is firm: the plan is worked out
+again every time the data updates.
+
+### Telling the site about transfers you've made
+
+FPL keeps your transfers private until the deadline, so the site can't see them straight away. Tap
+**I've made these transfers** on the Home tab (or enter different ones on the Transfers tab) and
+every tab updates to your new squad. This is saved in your browser only, and after the deadline the
+site picks up your real squad by itself.
 
 ### Deadline reminders
 

@@ -4,7 +4,8 @@
 
 import { buildModel, projectAll } from './xp.js';
 import { estimateFreeTransfers, squadPrices } from './estimates.js';
-import { suggestTransfers } from './transfers.js';
+import { suggestTransfers, freeTransfersNextWeek } from './transfers.js';
+import { planAhead } from './plan.js';
 import { pickLineup, pickCaptains } from './lineup.js';
 import { chipStatus, seasonChipPlan } from './chips.js';
 
@@ -55,12 +56,27 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
   // 3. Chips (with the squad after transfers)
   const status = chipStatus(bootstrap.chips, team.chips_used, gw);
   const left = status.filter((c) => c.state === 'available' || c.state === 'upcoming');
-  const chipPlan = seasonChipPlan({
+  const season = seasonChipPlan({
     left, squad: newSquad, bank: newBank, sellPrices, players: bootstrap.players, proj, from: gw, W,
     rules: { team_limit: bootstrap.rules.team_limit },
-  }).plan;
+  });
+  const chipPlan = season.plan;
 
-  // 4. Warnings: injured or doubtful players in the squad
+  // 4. Looking ahead: the following weeks' transfers, carrying on from this week's.
+  let ahead = [];
+  const weeks = overrides.aheadWeeks ?? 0;
+  if (weeks > 0 && gw < 38) {
+    const chipNow = chipPlan.find((p) => p.gw === gw)?.chip.name;
+    const ftNext = chipNow === 'freehit' || chipNow === 'wildcard' ? ft : freeTransfersNextWeek(ft, moves.length, maxFt);
+    ahead = planAhead({
+      squad: chipNow === 'freehit' ? squad : newSquad, bank: chipNow === 'freehit' ? bank : newBank, ft: ftNext,
+      sellPrices, players: bootstrap.players, proj, fromGw: gw + 1, weeks, W,
+      chipPlan: chipPlan.map((p) => ({ ...p, detail: p.gw ? season.values[p.gw]?.[p.chip.name]?.detail : null })),
+      rules: { team_limit: bootstrap.rules.team_limit, maxFt },
+    });
+  }
+
+  // 5. Warnings: injured or doubtful players in the squad
   const flagged = squad
     .filter((p) => p.status !== 'a' || (p.chance_of_playing_next_round != null && p.chance_of_playing_next_round < 100))
     .map((p) => ({ id: p.id, name: p.web_name, status: p.status, chance: p.chance_of_playing_next_round, news: p.news }));
@@ -94,6 +110,14 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
       projected: lineup.total + caps.captain.xp,
     },
     chips: chipPlan.map((p) => ({ name: p.chip.name, label: p.chip.label, start: p.chip.start_event, stop: p.chip.stop_event, gw: p.gw, value: p.value, hold: p.hold })),
+    ahead: ahead.map((st) => ({
+      gw: st.gw, ftBefore: st.ftBefore, chip: st.chip, hits: st.hits, hitCost: st.hitCost, rebuilt: !!st.rebuilt,
+      gain3: st.gain?.gain3 ?? 0,
+      moves: st.moves.map((m) => ({
+        out: m.out.id, in: m.in.id, outName: m.out.web_name, inName: m.in.web_name, price: m.in.now_cost,
+        inTeam: bootstrap.teams.find((t) => t.id === m.in.team)?.short_name ?? '',
+      })),
+    })),
     flagged,
   };
 }

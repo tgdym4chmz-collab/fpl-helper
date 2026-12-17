@@ -2,6 +2,7 @@
 
 import { loadAll } from './data.js';
 import { ukDateTime, countdown, timeAgo, esc } from './format.js';
+import { homeView } from './views/home.js';
 import { renderSquad } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
 import { lineupView } from './views/lineup.js';
@@ -16,6 +17,7 @@ import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js'
 const PROJECTION_GWS = 6; // how many gameweeks ahead to project
 
 const views = {
+  home: homeView,
   squad: renderSquad,
   fixtures: fixturesView,
   lineup: lineupView,
@@ -46,13 +48,13 @@ function updateHeader() {
 function special(tab) {
   if (ctx.phase === 'finished') return seasonOverView(ctx);
   if (teamState(ctx.meta, ctx.team) === 'ok' || tab === 'fixtures') return null;
-  if (['squad', 'transfers', 'lineup'].includes(tab)) return teamNotice(ctx) + squadBuilderView(ctx);
+  if (['home', 'squad', 'transfers', 'lineup'].includes(tab)) return teamNotice(ctx) + squadBuilderView(ctx);
   return teamNotice(ctx);
 }
 
 function render() {
-  const tab = (location.hash || '#squad').slice(1);
-  const view = views[tab] || views.squad;
+  const tab = (location.hash || '#home').slice(1);
+  const view = views[tab] || views.home;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   const other = special(tab);
   if (other != null) { document.getElementById('view').innerHTML = other; return; }

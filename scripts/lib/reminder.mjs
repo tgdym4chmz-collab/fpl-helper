@@ -1,6 +1,8 @@
 // Deadline reminders: decides when to post, and writes the checklist text.
 // Pure functions (no network), so they can be tested.
 
+import { describeStep } from '../../js/model/plan.js';
+
 const HOUR = 3600 * 1000;
 
 export const REMINDER = {
@@ -49,6 +51,7 @@ const money = (t) => `£${(t / 10).toFixed(1)}m`;
 const plus = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
 
 /** Markdown checklist for a GitHub issue or comment. */
+
 export function formatAdvice(a, { events = [], siteUrl = '', mention = '', updatedAt = null, heading = '' } = {}) {
   const L = [];
   if (heading) L.push(heading, '');
@@ -93,6 +96,14 @@ export function formatAdvice(a, { events = [], siteUrl = '', mention = '', updat
   if (later.length) L.push(`- Planned: ${later.join(', ')}`);
   if (held.length) L.push(`- Holding for double or blank gameweeks: ${held.join(', ')}`);
   L.push('');
+
+  // Looking ahead
+  if (a.ahead?.length) {
+    L.push('### Looking ahead (provisional)');
+    for (const st of a.ahead) L.push(`- GW${st.gw}: ${describeStep(st)}`);
+    L.push('_Re-worked out every time the data updates, so later weeks will change with injuries and form._');
+    L.push('');
+  }
 
   // Warnings
   if (a.flagged.length) {
