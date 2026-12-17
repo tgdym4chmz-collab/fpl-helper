@@ -1,11 +1,12 @@
 // The "Transfers" tab: who to sell, who to buy, or whether to roll.
 
-import { esc, price } from '../format.js';
+import { esc, price, ukDateTime } from '../format.js';
 import { suggestTransfers } from '../model/transfers.js';
 import { explainPlayer } from '../model/explain.js';
 import { mySquad, loadSettings, saveSettings, clearSettings } from '../settings.js';
 import { fixtureChips } from './squad.js';
 import { namesFor } from './lineup.js';
+import { marketTrend, marketMovers, nextPriceChange, TREND_TEXT } from '../model/market.js';
 import { decisionProjections, modeControl, bindModeControl, modeNote } from '../prefs.js';
 
 const state = { position: 'ALL' };
@@ -142,6 +143,37 @@ function myNumbers(ctx, my) {
     </section>`;
 }
 
+function priceWatch(ctx, my, res) {
+  const total = ctx.bootstrap.total_players;
+  const next = nextPriceChange(ctx.bootstrap.rules.price_change_deadlines);
+  const moves = res.choice.result?.moves || [];
+  const notes = [];
+  for (const m of moves) {
+    const t = marketTrend(m.in, total);
+    if (t.level === 'up' || t.level === 'up2') notes.push(`<li>💹 <b>${esc(m.in.web_name)}</b> is ${TREND_TEXT[t.level]} (${t.netText} net). Buying before the next price change keeps him at ${price(m.in.now_cost)}.</li>`);
+    const o = marketTrend(m.out, total);
+    if (o.level === 'down' || o.level === 'down2') notes.push(`<li>📉 <b>${esc(m.out.web_name)}</b> is ${TREND_TEXT[o.level]} (${o.netText} net). Selling before the next price change keeps your selling price.</li>`);
+  }
+  for (const p of my.squad) {
+    if (moves.some((m) => m.out.id === p.id)) continue;
+    const t = marketTrend(p, total);
+    if (t.level === 'down2') notes.push(`<li>📉 <b>${esc(p.web_name)}</b> (yours) is ${TREND_TEXT[t.level]} (${t.netText} net). Only worth selling early if you were going to sell him anyway.</li>`);
+  }
+  const mv = marketMovers(ctx.bootstrap.players, total, 5);
+  const row = (r) => `<tr><td>${esc(r.p.web_name)} <span class="muted">${teamShort(ctx, r.p)}</span></td><td class="num">${price(r.p.now_cost)}</td><td class="num">${r.netText}</td></tr>`;
+  return `<section class="card">
+    <h2>Price watch</h2>
+    ${notes.length ? `<ul class="small">${notes.join('')}</ul>` : '<p class="small">No price worries for the suggested transfers.</p>'}
+    <p class="muted small">Next price change: <b>${next ? ukDateTime(next.toISOString()) : 'unknown'}</b>. Moving early can save £0.1m,
+      but waiting until near the deadline means you see more team news first. If you're sure, move early; if not, wait.</p>
+    <details><summary>Most bought and sold this gameweek</summary>
+      <div class="grid-wrap"><table class="mini wide"><thead><tr><th>Most bought</th><th class="num">Price</th><th class="num">Net</th></tr></thead><tbody>${mv.bought.map(row).join('')}</tbody></table></div>
+      <div class="grid-wrap"><table class="mini wide"><thead><tr><th>Most sold</th><th class="num">Price</th><th class="num">Net</th></tr></thead><tbody>${mv.sold.map(row).join('')}</tbody></table></div>
+      <p class="muted small">Price changes are a rough guide: FPL's exact rule isn't public.</p>
+    </details>
+  </section>`;
+}
+
 function render(ctx) {
   if (!ctx.team) return `<section class="card"><p>Add your team ID first (see the Squad tab).</p></section>`;
   const my = mySquad(ctx);
@@ -166,6 +198,7 @@ function render(ctx) {
       </div>
       ${recommendation(ctx, my, res)}
     </section>
+    ${priceWatch(ctx, my, res)}
     <section class="card">
       <h2>Options compared</h2>
       ${optionsTable(ctx, res)}

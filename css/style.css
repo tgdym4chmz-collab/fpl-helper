@@ -305,3 +305,6 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 4px 0 6px; }
 .seg button { border: 0; background: var(--card); color: var(--text); padding: 6px 10px; font-size: 0.82rem; cursor: pointer; }
 .seg button.on { background: var(--accent); color: #fff; }
+.trend { font-size: 0.8rem; margin-top: 4px; }
+.trend.up, .trend.up2 { color: var(--ok); }
+.trend.down, .trend.down2 { color: var(--bad); }

@@ -4,6 +4,7 @@ import { price, ordinal, esc, ukDateTime } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
+import { marketTrend, TREND_TEXT } from '../model/market.js';
 import { newsCard, bindNews } from './news.js';
 
 const FIXTURES_SHOWN = 5;
@@ -47,6 +48,8 @@ function playerCard(ctx, pick, fromGw) {
   const team = ctx.teamsById.get(p.team);
   const role = pick.is_captain ? '<span class="role">C</span>' : pick.is_vice_captain ? '<span class="role vice">V</span>' : '';
   const priceMove = p.cost_change_event ? `<span class="${p.cost_change_event > 0 ? 'up' : 'down'}">${p.cost_change_event > 0 ? '▲' : '▼'}</span>` : '';
+  const tr = marketTrend(p, ctx.bootstrap.total_players);
+  const trend = tr.level ? `<div class="trend ${tr.level}">${tr.level.startsWith('up') ? '💹' : '📉'} ${esc(TREND_TEXT[tr.level])} (${tr.netText} net this week)</div>` : '';
   const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
   return `
     <article class="player ${p.status !== 'a' ? 'flagged' : ''}">
@@ -65,7 +68,7 @@ function playerCard(ctx, pick, fromGw) {
         </div>
       </div>
       <div class="fixtures-row" aria-label="Next fixtures">${fixtureChips(ctx, p.team, fromGw, FIXTURES_SHOWN)}</div>
-      ${news}
+      ${news}${trend}
     </article>`;
 }
 

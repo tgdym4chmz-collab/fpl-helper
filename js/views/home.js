@@ -10,6 +10,7 @@ import { isFetchDue } from '../../scripts/lib/schedule.mjs';
 import { chipProjection } from './chips.js';
 import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
+import { marketTrend, nextPriceChange } from '../model/market.js';
 import { squadForGw } from './lineup.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 
@@ -33,6 +34,17 @@ export function nextRefresh(ctx, now = new Date()) {
   return null;
 }
 
+function priceHint(ctx, a) {
+  const rising = a.transfers.moves
+    .map((m) => ({ m, t: marketTrend(ctx.playersById.get(m.in), ctx.bootstrap.total_players) }))
+    .filter((x) => x.t.level === 'up' || x.t.level === 'up2');
+  if (!rising.length) return '';
+  const next = nextPriceChange(ctx.bootstrap.rules.price_change_deadlines);
+  return `<div class="small trend up">💹 ${rising.map((x) => `<b>${esc(x.m.inName)}</b>`).join(' and ')} ${rising.length > 1 ? 'are' : 'is'} being bought a lot,
+    so the price may rise${next ? ` at the next change (${ukDateTime(next.toISOString())})` : ''}. If you're happy with the move, doing it before then saves money.
+    ${tabLink('transfers', 'Price watch')}</div>`;
+}
+
 function stepsCard(ctx, my, a) {
   const deadline = ctx.nextEvent;
   const left = countdown(deadline.deadline_time);
@@ -47,6 +59,7 @@ function stepsCard(ctx, my, a) {
     transfers = `<li><b>Transfers</b> (${my.ft} free):<ul>${sug.map((t) => `<li>${t}</li>`).join('')}</ul>
       ${a.transfers.hits ? `<div class="risk small">Includes a −${a.transfers.hitCost} points hit; the gain still beats it.</div>` : ''}
       <div class="small">Expected gain: ${a.transfers.gain1.toFixed(1)} pts this week, ${a.transfers.gain6.toFixed(1)} over 6 weeks.</div>
+      ${priceHint(ctx, a)}
       <button data-act="made-all">I've made ${sug.length > 1 ? 'these transfers' : 'this transfer'}</button>
       <span class="muted small">(or ${tabLink('transfers', 'enter different ones')})</span></li>`;
   } else {
