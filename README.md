@@ -16,6 +16,7 @@ using a team ID.
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, and corrections to estimates | ✅ Built |
 | Chips | The best gameweek for each chip you have left, or hold, with a suggested Free Hit team | ✅ Built |
+| Rivals | Your mini-leagues: gaps, rivals' captains and chips left, players they own that you don't, your differentials, projected points | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
 The Squad tab starts with **This week's plan**: transfers, captain, bench and chip in one list.
@@ -57,7 +58,7 @@ saves a copy of the data in the repo.
 
 | Path | What it's for |
 |---|---|
-| `config/team.json` | Your team ID |
+| `config/team.json` | Your team ID, leagues to follow, GitHub username for reminders, site address |
 | `scripts/fetch-data.mjs` | Downloads the data |
 | `scripts/lib/` | Helpers for trimming the data and the download timetable |
 | `js/model/` | The rules and maths, used by both the site and the tests |
@@ -121,6 +122,22 @@ In December 2026 (GW6–15), the model beat both rules of thumb on every measure
 
 Its highest predictions for midfielders and forwards ran about 0.5 points high, which is
 worth re-checking as the season goes on.
+
+## Mini-league rivals
+
+`scripts/fetch-data.mjs` downloads your private leagues' tables, then each rival's latest team and
+chips. It does this after every deadline and every 12 hours, and saves them to `data/rivals.json`.
+- **Which leagues:** by default, every private league you're in with 50 or fewer managers. To choose
+  them yourself, put their ids in `leagueIds` in `config/team.json`. A league's id is the number in
+  its address on the FPL website.
+- **Which rivals:** in leagues over 12 managers, it follows the top 3 plus the managers ranked closest to you.
+- **Privacy:** the repo is public, so managers' **real names are never saved**, only their team
+  names. A rival's new transfers only become public after each deadline.
+
+The Rivals tab shows:
+- **Effective ownership (EO):** the rivals' average multiplier for a player (captain = 2). A player
+  with high EO that you don't own costs you ground whenever he scores.
+- **Differentials:** players you own that few rivals do. They're how you catch up.
 
 ## How transfers are decided
 

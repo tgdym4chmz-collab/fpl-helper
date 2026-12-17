@@ -10,12 +10,13 @@ async function load(name, optional = false) {
 }
 
 export async function loadAll() {
-  const [meta, bootstrap, fixtures, recent, team] = await Promise.all([
-    load('meta.json'), load('bootstrap.json'), load('fixtures.json'), load('recent.json'), load('team.json', true),
+  const [meta, bootstrap, fixtures, recent, team, rivals] = await Promise.all([
+    load('meta.json'), load('bootstrap.json'), load('fixtures.json'), load('recent.json'),
+    load('team.json', true), load('rivals.json', true),
   ]);
   const playersById = new Map(bootstrap.players.map((p) => [p.id, p]));
   const teamsById = new Map(bootstrap.teams.map((t) => [t.id, t]));
   const nextEvent = bootstrap.events.find((e) => e.is_next) || null;
   const currentEvent = bootstrap.events.find((e) => e.is_current) || null;
-  return { meta, bootstrap, fixtures, recent, team, playersById, teamsById, nextEvent, currentEvent };
+  return { meta, bootstrap, fixtures, recent, team, rivals, playersById, teamsById, nextEvent, currentEvent };
 }

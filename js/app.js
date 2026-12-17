@@ -7,6 +7,7 @@ import { fixturesView } from './views/fixtures.js';
 import { renderLineup } from './views/lineup.js';
 import { transfersView } from './views/transfers.js';
 import { chipsView } from './views/chips.js';
+import { rivalsView } from './views/rivals.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 
@@ -18,6 +19,7 @@ const views = {
   lineup: renderLineup,
   transfers: transfersView,
   chips: chipsView,
+  rivals: rivalsView,
 };
 
 let ctx = null;

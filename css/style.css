@@ -217,3 +217,15 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 
 /* ---------- This week's plan ---------- */
 .this-week { border: 2px solid var(--accent-2); }
+
+/* ---------- Rivals tab ---------- */
+.league tr.me td { background: rgba(55, 0, 60, 0.08); font-weight: 600; }
+@media (prefers-color-scheme: dark) { .league tr.me td { background: rgba(217, 168, 224, 0.12); } }
+.chiptag { display: inline-block; font-size: 0.6rem; font-weight: 700; padding: 0 3px; margin: 1px 1px 0 0; border-radius: 3px; background: var(--accent-2); color: #fff; }
+.league td .small { font-size: 0.75rem; }
+
+/* Small phones: fit all six tabs across */
+@media (max-width: 420px) {
+  .tabs { padding: 0 2px; gap: 0; justify-content: space-between; }
+  .tabs a { padding: 8px 5px; font-size: 0.85rem; }
+}

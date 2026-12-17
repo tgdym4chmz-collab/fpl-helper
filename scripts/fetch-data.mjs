@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { trimBootstrap, trimFixture, mergeLive, trimTeam, RECENT_FIELDS } from './lib/transform.mjs';
 import { isFetchDue } from './lib/schedule.mjs';
+import { RIVALS, leaguesToFollow, pickRivals, trimStandings, trimManager } from './lib/rivals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -35,6 +36,41 @@ async function readJson(file, fallback = null) {
 }
 
 const save = (name, obj) => writeFile(path.join(DATA, name), JSON.stringify(obj) + '\n');
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchRivals(team, config) {
+  const leagues = [];
+  const wanted = new Map();
+  for (const l of leaguesToFollow(team.leagues, config.leagueIds || [])) {
+    const data = await getJson(`leagues-classic/${l.id}/standings/`);
+    const listed = (config.leagueIds || []).includes(l.id);
+    if (data.standings.has_next && !listed) {
+      console.log(`Skipping ${l.name}: more than ${RIVALS.maxLeagueSize} managers (add its id to leagueIds to follow it)`);
+      continue;
+    }
+    const league = trimStandings(data, team.id);
+    league.followed = pickRivals(data.standings.results, team.id).map((r) => r.entry);
+    for (const e of league.followed) wanted.set(e, true);
+    leagues.push(league);
+    await pause(150);
+  }
+  console.log(`Downloading ${wanted.size} rivals' teams...`);
+  const managers = {};
+  for (const entry of wanted.keys()) {
+    try {
+      const [picks, history] = await Promise.all([
+        getJson(`entry/${entry}/event/${team.picks_event}/picks/`),
+        getJson(`entry/${entry}/history/`),
+      ]);
+      managers[entry] = trimManager(picks, history);
+    } catch (err) {
+      console.log(`  skipped ${entry}: ${err.message}`);
+    }
+    await pause(150);
+  }
+  return { updatedAt: new Date().toISOString(), gw: team.picks_event, leagues, managers };
+}
 
 async function main() {
   const ifDue = process.argv.includes('--if-due');
@@ -86,6 +122,19 @@ async function main() {
     team = trimTeam({ entry, history, transfers, picks, picksEvent });
   } else {
     console.log('No team ID set in config/team.json, so skipping team data.');
+  }
+
+  // Mini-league rivals: refreshed after each deadline and every 12 hours.
+  if (team) {
+    const old = await readJson(path.join(DATA, 'rivals.json'), null);
+    const ageHours = old ? (Date.now() - new Date(old.updatedAt)) / 3600e3 : Infinity;
+    if (!old || old.gw !== team.picks_event || ageHours >= RIVALS.refreshHours || process.argv.includes('--rivals')) {
+      try {
+        await save('rivals.json', await fetchRivals(team, config));
+      } catch (err) {
+        console.log(`Rivals not updated: ${err.message}`); // the rest of the data is still saved
+      }
+    }
   }
 
   const meta = {
