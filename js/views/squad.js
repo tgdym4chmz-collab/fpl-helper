@@ -1,5 +1,6 @@
 // The "Squad" tab: your current 15 players, with prices, form, fixtures and news.
 
+import { chipProjection } from './chips.js';
 import { price, ordinal, esc, ukDateTime } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
@@ -73,7 +74,7 @@ function thisWeek(ctx, my) {
   let a;
   try {
     // Uses the longer chip projection if the Chips tab has already worked it out.
-    a = weeklyAdvice(ctx, ctx.W, { squad: my.squad, ft: my.ft, bank: my.bank, sellPrices: my.sellPrices, proj: ctx.chipProj?.proj });
+    a = weeklyAdvice(ctx, ctx.W, { squad: my.squad, ft: my.ft, bank: my.bank, sellPrices: my.sellPrices, proj: chipProjection(ctx).proj });
   } catch (err) {
     return '';
   }

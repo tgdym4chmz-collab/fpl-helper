@@ -6,7 +6,7 @@ import { buildModel, projectAll } from './xp.js';
 import { estimateFreeTransfers, squadPrices } from './estimates.js';
 import { suggestTransfers } from './transfers.js';
 import { pickLineup, pickCaptains } from './lineup.js';
-import { chipStatus, chipValues, planChips, holdValues } from './chips.js';
+import { chipStatus, seasonChipPlan } from './chips.js';
 
 const gwPlay = (g) => (!g || !g.fixtures.length ? 0 : 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1));
 
@@ -19,7 +19,7 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
   if (!next || !team?.picks?.length) return null; // no deadline, or no squad yet
   const gw = next.id;
   const playersById = new Map(bootstrap.players.map((p) => [p.id, p]));
-  const to = Math.min(gw + W.chipPlannerGws - 1, 38);
+  const to = 38; // the chip plan looks at the whole rest of the season
   // The website passes in projections it has already worked out (faster).
   const proj = overrides.proj || projectAll(buildModel({ bootstrap, fixtures, recent, lastSeason }, W), bootstrap.players, gw, to);
   const gws = [];
@@ -55,16 +55,10 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
   // 3. Chips (with the squad after transfers)
   const status = chipStatus(bootstrap.chips, team.chips_used, gw);
   const left = status.filter((c) => c.state === 'available' || c.state === 'upcoming');
-  const chipGws = [];
-  for (let g = gw; g <= to; g++) chipGws.push(g);
-  let chipPlan = [];
-  if (left.length) {
-    const values = chipValues({
-      squad: newSquad, bank: newBank, sellPrices, players: bootstrap.players, proj, gws: chipGws, W,
-      rules: { team_limit: bootstrap.rules.team_limit }, want: Object.fromEntries(left.map((c) => [c.name, true])),
-    });
-    chipPlan = planChips(left, values, chipGws, holdValues(values, chipGws, W)).plan;
-  }
+  const chipPlan = seasonChipPlan({
+    left, squad: newSquad, bank: newBank, sellPrices, players: bootstrap.players, proj, from: gw, W,
+    rules: { team_limit: bootstrap.rules.team_limit },
+  }).plan;
 
   // 4. Warnings: injured or doubtful players in the squad
   const flagged = squad

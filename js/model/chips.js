@@ -114,15 +114,16 @@ export function chipValues({ squad, bank, sellPrices, players, proj, gws, W, rul
  * @param {object} values chipValues() result
  * @param {number[]} gws  gameweeks in view
  * @param {object} holdValue  { chipName: points }
+ * @param {number} holdAfter  a chip whose window runs past this gameweek may be held
+ *                            (default: the last gameweek in view)
  * @returns {{ plan: Array<{ chip, gw|null, value, hold }>, total }}
  */
-export function planChips(chips, values, gws, holdValue) {
-  const lastGw = gws[gws.length - 1];
+export function planChips(chips, values, gws, holdValue, holdAfter = gws[gws.length - 1]) {
   const choices = chips.map((c) => {
     const opts = gws
       .filter((gw) => gw >= c.start_event && gw <= c.stop_event && values[gw]?.[c.name])
       .map((gw) => ({ gw, value: values[gw][c.name].value }));
-    if (c.stop_event > lastGw) opts.push({ gw: null, value: holdValue[c.name] ?? 0, hold: true });
+    if (c.stop_event > holdAfter) opts.push({ gw: null, value: holdValue[c.name] ?? 0, hold: true });
     if (!opts.length) opts.push({ gw: null, value: 0, hold: false }); // nothing possible in view
     return opts;
   });
@@ -168,4 +169,26 @@ export function holdValues(values, gws, W) {
     out[name] = Math.max(W.chipHoldValue[name], avg * W.chipDoubleMultiplier);
   }
   return out;
+}
+
+/**
+ * The whole season's chip plan, used by the Chips tab and the reminder so they
+ * always agree. Values are worked out for every gameweek left (projections must
+ * cover `from` to GW38). Gameweeks within `W.chipPlannerGws` are trusted; a chip
+ * whose window runs past them can be held for a double or blank gameweek that
+ * hasn't been announced yet. A double gameweek that HAS been announced, however
+ * far ahead, shows up in the values and is targeted automatically.
+ */
+export function seasonChipPlan({ left, squad, bank, sellPrices, players, proj, from, W, rules, last = 38 }) {
+  const gws = [];
+  for (let g = from; g <= last; g++) gws.push(g);
+  const holdAfter = Math.min(from + W.chipPlannerGws - 1, last);
+  if (!left.length) return { gws, holdAfter, values: {}, hold: {}, plan: [] };
+  const values = chipValues({
+    squad, bank, sellPrices, players, proj, gws, W, rules,
+    want: Object.fromEntries(left.map((c) => [c.name, true])),
+  });
+  const hold = holdValues(values, gws, W);
+  const { plan } = planChips(left, values, gws, hold, holdAfter);
+  return { gws, holdAfter, values, hold, plan };
 }

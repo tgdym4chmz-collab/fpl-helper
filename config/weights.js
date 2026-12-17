@@ -90,7 +90,9 @@ export const WEIGHTS = {
   leagueModeWeight: 0.15,
 
   // ---------------------------------------------------------------- Chips
-  // How many gameweeks ahead the chip planner looks.
+  // The chip planner looks at every gameweek left in the season. Values within this
+  // many gameweeks are trusted; a chip whose window runs further than that can be
+  // held for a double or blank gameweek that hasn't been announced yet.
   chipPlannerGws: 12,
   // A chip that can still be used after the gameweeks we can see is "held" unless
   // a gameweek in view beats this many points. These are rough values for a

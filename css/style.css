@@ -235,3 +235,20 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 /* Season change-over notices */
 .notice { border-left: 4px solid var(--accent, #37003c); }
 .steps li { margin-bottom: 0.5rem; }
+
+/* Season chip map */
+.timeline { border-collapse: collapse; font-size: 0.7rem; }
+.timeline th, .timeline td { padding: 0; text-align: center; min-width: 1.35rem; height: 1.6rem; }
+.timeline thead th { font-weight: 600; color: var(--muted, #666); vertical-align: bottom; line-height: 1.1; }
+.timeline .tl-name { text-align: left; white-space: nowrap; padding-right: 0.4rem; position: sticky; left: 0; background: var(--card, #fff); font-size: 0.75rem; }
+.timeline .tl-out { background: transparent; }
+.timeline .tl-in { border: 1px solid var(--card, #fff); }
+.timeline .tl-1 { background: #e8e0f0; }
+.timeline .tl-2 { background: #cdb9e0; }
+.timeline .tl-3 { background: #a585c8; }
+.timeline .tl-4 { background: #7a4fae; color: #fff; }
+.timeline .tl-plan { outline: 2px solid #00a651; outline-offset: -2px; font-weight: 700; color: #fff; background: #00a651; }
+.timeline .tl-far { border-left: 2px dashed #bbb; }
+.tl-d { color: #00a651; font-weight: 700; }
+.tl-b { color: #c0392b; font-weight: 700; }
+.mine-team { text-decoration: underline; text-decoration-thickness: 2px; font-weight: 600; }

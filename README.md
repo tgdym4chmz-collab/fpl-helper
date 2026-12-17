@@ -12,7 +12,7 @@ using a team ID.
 | Tab | What it shows | Status |
 |---|---|---|
 | Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
-| Fixtures | A colour-coded difficulty grid for the next 3, 6 or 8 gameweeks, sorted easiest first, with blank and double gameweeks | ✅ Built |
+| Fixtures | A fixture planner up to the end of the season (3, 6, 8, 12 gameweeks or the rest of the season), rated by FPL difficulty or by the points model for attackers or defenders, plus the best teams to target in each 4-week block | ✅ Built |
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, and corrections to estimates | ✅ Built |
 | Chips | The best gameweek for each chip you have left, or hold, with a suggested Free Hit team | ✅ Built |
@@ -180,8 +180,9 @@ after the deadline.
 
 ## How chips are planned
 
-The code is in `js/model/chips.js` and `js/model/optimise.js`. The planner looks 12 gameweeks ahead
-(`chipPlannerGws`).
+The code is in `js/model/chips.js` and `js/model/optimise.js`. The planner looks at **every gameweek
+left in the season**. The next 12 (`chipPlannerGws`) are trusted; weeks after that are rougher,
+because they use your current squad and the fixtures as they stand.
 
 **What each chip is worth in each gameweek** (using your current squad):
 
@@ -205,11 +206,26 @@ It tries every formation and keeps the best.
 - one chip per gameweek
 - no Free Hit in back-to-back weeks (GW19 and GW20)
 
-A chip that expires soon is always played in its best week. A chip that can be used after the
-gameweeks we can see is **held**, unless a week in view beats what it's likely to be worth later
-in a double or blank gameweek. That's the larger of `chipHoldValue` and your normal weekly value
+A chip that expires within the trusted weeks is always played in its best week. A chip whose window
+runs past them is **held**, unless some week (however far ahead) beats what it's likely to be worth
+in a double or blank gameweek that hasn't been announced yet. That's the larger of `chipHoldValue` and your normal weekly value
 for the chip × `chipDoubleMultiplier`. When FPL announces blank and double gameweeks, they show up
-in the fixtures and the plan updates by itself.
+in the fixtures and the plan updates by itself, even if they're 15 weeks away.
+
+The Chips tab also shows a **season chip map** (every chip's window, how much it adds each week, and
+where it's planned) and a **season strategy** card: known blanks and doubles, and what each chip
+you have left is usually best for.
+
+## Planning fixtures further ahead
+
+The Fixtures tab can show up to the end of the season. "Rate by" changes the colours:
+- **FPL difficulty:** FPL's own 1–5 rating.
+- **For attackers:** goals the team is expected to score in each match, from the points model.
+- **For defenders:** the chance of a clean sheet in each match, from the points model.
+
+"Teams to target" splits the rest of the season into 4-week blocks and lists the 3 best teams for
+attackers and for defenders in each, so you can buy into a team just before its good run.
+The code is in `js/model/fixtures.js`.
 
 ## Setting it up on GitHub (one-off)
 
@@ -288,6 +304,6 @@ what's wrong instead of breaking.
 
 ## Later: full-season planner
 
-Built so far: the starting squad builder (above), and chip planning up to 12 gameweeks ahead.
-Still to come: fixture planning across more than 6 gameweeks and a season-long chip strategy.
-The points model already works for any range of gameweeks, so this mainly means adding new screens.
+Built: the starting squad builder, fixture planning to the end of the season, and a season-long
+chip plan. Ideas for later: editing a player's prediction by hand, price change warnings, planning
+transfers several weeks ahead, comparing players side by side.
