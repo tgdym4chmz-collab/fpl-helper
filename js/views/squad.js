@@ -4,6 +4,7 @@ import { price, ordinal, esc, ukDateTime } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
+import { weeklyAdvice } from '../model/advice.js';
 
 const FIXTURES_SHOWN = 5;
 
@@ -68,6 +69,33 @@ function playerCard(ctx, pick, fromGw) {
     </article>`;
 }
 
+function thisWeek(ctx, my) {
+  let a;
+  try {
+    // Uses the longer chip projection if the Chips tab has already worked it out.
+    a = weeklyAdvice(ctx, ctx.W, { squad: my.squad, ft: my.ft, bank: my.bank, sellPrices: my.sellPrices, proj: ctx.chipProj?.proj });
+  } catch (err) {
+    return '';
+  }
+  if (!a) return '';
+  const tr = a.transfers.n === 0
+    ? `<li><b>Transfers:</b> roll (save your transfer${my.ft === 1 ? '' : 's'})</li>`
+    : a.transfers.moves.map((m) => `<li><b>Transfer:</b> ${esc(m.outName)} → <b>${esc(m.inName)}</b> (${esc(m.inTeam)}, ${price(m.price)})</li>`).join('')
+      + (a.transfers.hits ? `<li class="risk">Includes a −${a.transfers.hitCost} hit</li>` : '');
+  const chipNow = a.chips.find((c) => c.gw === a.gw);
+  const nextChip = a.chips.filter((c) => c.gw && c.gw !== a.gw).sort((x, y) => x.gw - y.gw)[0];
+  return `<section class="card this-week">
+    <h2>This week's plan (GW${a.gw})</h2>
+    <ol class="todo">
+      ${tr}
+      <li><b>Captain:</b> ${esc(a.lineup.captain.name)} · <b>Vice:</b> ${esc(a.lineup.vice.name)}</li>
+      <li><b>Bench order:</b> ${a.lineup.bench.map((p) => esc(p.name)).join(', ')}</li>
+      <li><b>Chip:</b> ${chipNow ? `play <b>${chipNow.label}</b>` : 'none'}${nextChip ? ` <span class="muted">(next: ${nextChip.label} in GW${nextChip.gw})</span>` : ''}</li>
+    </ol>
+    <p class="muted small">${a.transfers.n ? 'Captain, bench and chip timing assume you make these transfers. After you do, add them on the Transfers tab under "Transfers already made" and the other tabs will match. ' : ''}Details and reasons are on the Transfers, Lineup and Chips tabs.</p>
+  </section>`;
+}
+
 function chipsSummary(ctx) {
   const nextGw = ctx.nextEvent?.id ?? 39;
   const list = chipStatus(ctx.bootstrap.chips, ctx.team.chips_used, nextGw);
@@ -100,6 +128,7 @@ export function renderSquad(ctx) {
   const bench = my.picks.filter((pk) => pk.position > 11);
 
   return `
+    ${thisWeek(ctx, my)}
     <section class="card summary">
       <h2>${esc(t.name)}</h2>
       <div class="stats-grid">

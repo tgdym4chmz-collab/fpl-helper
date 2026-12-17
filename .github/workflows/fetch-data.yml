@@ -1,4 +1,4 @@
-# Downloads fresh FPL data and saves it in the data/ folder.
+# Downloads fresh FPL data, saves it in the data/ folder, and posts deadline reminders.
 # It wakes up every hour, but the script only downloads when it's worth it:
 # every 6 hours normally, every hour in the 24 hours before a deadline,
 # just after a deadline, and after the overnight price changes.
@@ -15,7 +15,8 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: write   # to save the data files
+  issues: write     # to post deadline reminders
 
 concurrency:
   group: fetch-data
@@ -37,6 +38,13 @@ jobs:
           else
             node scripts/fetch-data.mjs --if-due
           fi
+      - name: Deadline reminder
+        # Posts or updates the GitHub issue with this week's checklist (see scripts/reminder.mjs).
+        # If it fails, the data is still saved.
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/reminder.mjs
       - name: Save data if it changed
         run: |
           git config user.name "fpl-data-bot"

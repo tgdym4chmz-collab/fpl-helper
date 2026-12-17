@@ -18,6 +18,21 @@ using a team ID.
 | Chips | The best gameweek for each chip you have left, or hold, with a suggested Free Hit team | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
+The Squad tab starts with **This week's plan**: transfers, captain, bench and chip in one list.
+
+### Deadline reminders
+
+About 26 hours before every deadline, the scheduled Action opens a GitHub issue in this repo called
+"GW16 checklist" (with the right gameweek number). It contains the transfers, lineup, captain, chip
+advice and players to watch, and it @mentions you so GitHub notifies you.
+- If the advice changes (for example, because of injury news), it adds a comment with the new plan.
+  It won't do this more than once every 2 hours.
+- About 3 hours before the deadline it adds a final check.
+- After the deadline it closes the issue.
+
+The code is in `scripts/reminder.mjs` and `scripts/lib/reminder.mjs`. The GitHub username and site
+address it uses are in `config/team.json`. To preview the checklist on your own computer, run
+`node scripts/reminder.mjs`. Without a GitHub token, it only prints the checklist and posts nothing.
 
 ## How it works
 
@@ -152,6 +167,24 @@ gameweeks we can see is **held**, unless a week in view beats what it's likely t
 in a double or blank gameweek. That's the larger of `chipHoldValue` and your normal weekly value
 for the chip × `chipDoubleMultiplier`. When FPL announces blank and double gameweeks, they show up
 in the fixtures and the plan updates by itself.
+
+## Setting it up on GitHub (one-off)
+
+1. **Turn on the website:**
+   - Go to **Settings → Pages**.
+   - Set Source to **Deploy from a branch**.
+   - Choose the repo's default branch and the **/ (root)** folder, then click **Save**.
+   - After a couple of minutes, the site is at `https://<your-username>.github.io/fpl-helper/`.
+2. **Check the Actions are allowed:**
+   - Go to **Settings → Actions → General**.
+   - Under Workflow permissions, choose **Read and write permissions** and save. The data fetch needs
+     this to save data and post reminders.
+3. **Start the first data fetch:** go to **Actions → Fetch FPL data → Run workflow**. After that, it
+   runs every hour by itself.
+4. **Get the reminders on your phone:**
+   - Install the GitHub app and turn on notifications.
+   - Or check that **Settings (your profile) → Notifications** sends emails for things you're
+     @mentioned in.
 
 ## Running it on your own computer (optional)
 

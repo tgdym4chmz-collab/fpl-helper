@@ -214,3 +214,6 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .tag-d, .tag-b { font-size: 0.6rem; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-left: 2px; }
 .tag-d { background: var(--accent-2); color: #fff; }
 .tag-b { background: var(--line); color: var(--muted); }
+
+/* ---------- This week's plan ---------- */
+.this-week { border: 2px solid var(--accent-2); }
