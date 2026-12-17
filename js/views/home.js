@@ -8,9 +8,13 @@ import { weeklyAdvice } from '../model/advice.js';
 import { describeStep } from '../model/plan.js';
 import { isFetchDue } from '../../scripts/lib/schedule.mjs';
 import { chipProjection } from './chips.js';
+import { renderPitch } from './pitch.js';
+import { squadForGw } from './lineup.js';
+import { pickLineup, pickCaptains } from '../model/lineup.js';
 
 const AHEAD_WEEKS = 5;
 let shown = null; // the advice on screen, for the "I've made these" button
+let teamView = 'now'; // the pitch: 'now' (your squad) or 'after' (after the suggested transfers)
 
 const tabLink = (tab, text) => `<a href="#${tab}">${text}</a>`;
 
@@ -61,6 +65,45 @@ function stepsCard(ctx, my, a) {
     ${a.flagged.length ? `<p class="small">⚠️ Keep an eye on: ${a.flagged.map((f) => `<b>${esc(f.name)}</b> (${esc(f.news || 'flagged')})`).join('; ')}</p>` : ''}
     <p class="muted small">FPL keeps your changes private until the deadline, so the site can't see them until then.
       ${done.length ? '' : `When you've made your transfers, tap the button above: everything else (lineup, captain, the plan below) then updates to match your new squad.`}</p>
+  </section>`;
+}
+
+// Your team on a pitch. "Now" is your squad as the site knows it (including
+// transfers you've told it about), in its best lineup, with suggested sales
+// marked. "After" previews the squad once the suggested transfers are made.
+function teamCard(ctx, my, a) {
+  const gw = a.gw;
+  const hasMoves = a.transfers.moves.length > 0;
+  const view = hasMoves ? teamView : 'now';
+  const marks = new Map();
+  for (const m of my.made) marks.set(m.in, { type: 'new', label: 'NEW', title: 'You bought him this week' });
+  let t;
+  if (view === 'after') {
+    for (const m of a.transfers.moves) marks.set(m.in, { type: 'new', label: 'IN', title: `Suggested: replaces ${m.outName}` });
+    t = {
+      starters: a.lineup.starters, bench: a.lineup.bench,
+      captainId: a.lineup.captain.id, viceId: a.lineup.vice.id,
+    };
+  } else {
+    for (const m of a.transfers.moves) marks.set(m.out, { type: 'out', label: `→ ${m.inName}`, title: `Suggested: sell for ${m.inName}` });
+    const rec = pickLineup(squadForGw(ctx, my.picks, gw));
+    const caps = pickCaptains(rec.starters, ctx.W.captainRiskAversion);
+    t = { starters: rec.starters, bench: rec.bench, captainId: caps.captain.id, viceId: caps.vice.id };
+  }
+  const total = t.starters.reduce((s, x) => s + x.xp, 0) + (t.starters.find((x) => x.id === t.captainId)?.xp ?? 0);
+  const toggle = hasMoves
+    ? `<div class="seg" role="group" aria-label="Which team to show">
+        <button data-team="now" class="${view === 'now' ? 'on' : ''}">Now</button>
+        <button data-team="after" class="${view === 'after' ? 'on' : ''}">After suggested transfers</button>
+      </div>`
+    : '';
+  return `<section class="card">
+    <h2>Your team for GW${gw} <span class="muted small">${total.toFixed(1)} pts expected</span></h2>
+    ${toggle}
+    ${renderPitch(ctx, { ...t, gw, marks })}
+    <p class="muted small">Best lineup and captain for ${view === 'after' ? 'the squad after the suggested transfers' : 'your current squad'}.
+      Under each name: next opponent (CAPITALS = home) and expected points (captain's doubled).
+      ${view === 'now' && hasMoves ? 'Red = suggested sale. ' : ''}${my.made.length ? 'Green NEW = transfers you\'ve told the site about. ' : ''}Yellow = injury or suspension doubt.</p>
   </section>`;
 }
 
@@ -154,14 +197,19 @@ function render(ctx) {
   }
   shown = a;
   if (!a) return howCard(ctx);
-  return stepsCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
+  return stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
+  root.querySelectorAll('[data-team]').forEach((b) => b.addEventListener('click', () => {
+    teamView = b.dataset.team;
+    rerender();
+  }));
   root.querySelector('[data-act="made-all"]')?.addEventListener('click', () => {
     const s = loadSettings(ctx.nextEvent?.id);
     s.made = [...(s.made || []), ...shown.transfers.moves.map((m) => ({ out: m.out, in: m.in }))];
     saveSettings(s);
+    teamView = 'now';
     rerender();
   });
   root.querySelector('[data-act="undo-made"]')?.addEventListener('click', () => {

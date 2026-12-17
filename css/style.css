@@ -255,3 +255,53 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .tl-d { color: #00a651; font-weight: 700; }
 .tl-b { color: #c0392b; font-weight: 700; }
 .mine-team { text-decoration: underline; text-decoration-thickness: 2px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- Pitch */
+.pitch-wrap { margin: 8px 0; }
+.pitch {
+  position: relative; border-radius: 10px; padding: 10px 2px 6px; overflow: hidden;
+  background: repeating-linear-gradient(180deg, #2f8f4e 0 44px, #2a8447 44px 88px);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.pitch-lines { position: absolute; inset: 6px; border: 2px solid rgba(255,255,255,.45); border-radius: 4px; pointer-events: none; }
+.pitch-lines::before { /* halfway line and centre circle at the bottom (we see our half) */
+  content: ''; position: absolute; left: 50%; bottom: -40px; width: 80px; height: 80px; margin-left: -40px;
+  border: 2px solid rgba(255,255,255,.45); border-radius: 50%;
+}
+.pitch-lines::after { /* penalty box at the top */
+  content: ''; position: absolute; left: 25%; right: 25%; top: -2px; height: 46px; border: 2px solid rgba(255,255,255,.45); border-top: 0;
+}
+.pt-row { position: relative; display: flex; justify-content: space-evenly; z-index: 1; }
+.pt { width: 19%; max-width: 92px; text-align: center; position: relative; }
+.pt-shirt { position: relative; width: 38px; height: 34px; margin: 0 auto; }
+.shirt { width: 38px; height: 34px; display: block; }
+.pt-badge {
+  position: absolute; top: -4px; right: -10px; width: 17px; height: 17px; border-radius: 50%;
+  font-size: 0.65rem; font-weight: 800; line-height: 17px; color: #fff; background: #111; border: 1px solid #fff;
+}
+.pt-badge.vice { background: #555; }
+.pt-chance {
+  position: absolute; top: -4px; left: -12px; font-size: 0.6rem; font-weight: 700; padding: 0 3px; border-radius: 6px;
+  background: #ffb300; color: #000;
+}
+.pt-name {
+  background: #fff; color: #111; font-size: 0.68rem; font-weight: 700; border-radius: 3px 3px 0 0;
+  padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pt-sub { background: #37003c; color: #fff; font-size: 0.62rem; border-radius: 0 0 3px 3px; padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt.flagged .pt-name { background: #ffe082; }
+.pt-mark {
+  display: block; margin-top: 2px; font-size: 0.6rem; font-weight: 700; border-radius: 3px; padding: 1px 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pt-mark.out { background: #c62828; color: #fff; }
+.pt-mark.new { background: #00c853; color: #00321a; }
+.pt.is-out .pt-name { text-decoration: line-through; }
+.pt-bench { display: flex; justify-content: space-evenly; background: #e8ecef; border-radius: 0 0 10px 10px; padding: 8px 2px 6px; margin-top: -4px; }
+.pt-bench-slot { width: 23%; text-align: center; }
+.pt-bench-slot .pt { width: 100%; }
+.pt-bench-n { display: block; font-size: 0.6rem; color: var(--muted); margin-bottom: 2px; }
+@media (prefers-color-scheme: dark) { .pt-bench { background: #23262b; } }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 4px 0 6px; }
+.seg button { border: 0; background: var(--card); color: var(--text); padding: 6px 10px; font-size: 0.82rem; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }

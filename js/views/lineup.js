@@ -4,6 +4,7 @@ import { esc } from '../format.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 import { explainPlayer, sumParts, PART_LABELS } from '../model/explain.js';
 import { mySquad } from '../settings.js';
+import { renderPitch } from './pitch.js';
 import { decisionProjections, modeControl, bindModeControl, modeNote } from '../prefs.js';
 
 /** Chance he plays at all in the gameweek (any of his matches). */
@@ -112,6 +113,8 @@ function renderLineup(ctx) {
         <div><span>Formation</span><b>${rec.formation}</b></div>
         <div><span>Captain</span><b>${capName(caps.captain)}</b></div>
       </div>
+      ${renderPitch(ctx, { starters: rec.starters, bench: rec.bench, captainId: caps.captain.id, viceId: caps.vice.id, gw,
+        marks: new Map(my.made.map((m) => [m.in, { type: 'new', label: 'NEW', title: 'You bought him this week' }])) })}
       <p class="muted small">Based on your GW${ctx.team.picks_event} squad${my.made.length ? ` plus the ${my.made.length} transfer${my.made.length > 1 ? 's' : ''} you've entered on the Transfers tab` : ''}. Tap a player to see how their points are worked out.</p>
     </section>
 
