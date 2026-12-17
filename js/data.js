@@ -19,20 +19,3 @@ export async function loadAll() {
   const currentEvent = bootstrap.events.find((e) => e.is_current) || null;
   return { meta, bootstrap, fixtures, recent, team, playersById, teamsById, nextEvent, currentEvent };
 }
-
-/**
- * A team's fixtures for a range of gameweeks, grouped by gameweek.
- * Returns [{ gw, matches: [{ opponent, home, difficulty }] }] — an empty `matches`
- * list means a blank gameweek, two entries means a double.
- */
-export function teamFixtures(fixtures, teamId, fromGw, toGw) {
-  const out = [];
-  for (let gw = fromGw; gw <= toGw; gw++) out.push({ gw, matches: [] });
-  for (const f of fixtures) {
-    if (f.event == null || f.event < fromGw || f.event > toGw) continue;
-    const slot = out[f.event - fromGw];
-    if (f.team_h === teamId) slot.matches.push({ opponent: f.team_a, home: true, difficulty: f.team_h_difficulty });
-    else if (f.team_a === teamId) slot.matches.push({ opponent: f.team_h, home: false, difficulty: f.team_a_difficulty });
-  }
-  return out;
-}

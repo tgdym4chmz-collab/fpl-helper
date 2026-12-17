@@ -1,7 +1,7 @@
 // The "Squad" tab: your current 15 players, with prices, form, fixtures and news.
 
 import { price, ordinal, esc, ukDateTime } from '../format.js';
-import { teamFixtures } from '../data.js';
+import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 
 const FIXTURES_SHOWN = 5;

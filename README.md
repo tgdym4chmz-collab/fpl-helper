@@ -12,7 +12,7 @@ using a team ID.
 | Tab | What it shows | Status |
 |---|---|---|
 | Squad | Your 15 players, with price, form, next 5 fixtures, injury news and chips left | ✅ Built |
-| Fixtures | A colour-coded difficulty grid for the next 6 gameweeks, with blank and double gameweeks | Stage 2 |
+| Fixtures | A colour-coded difficulty grid for the next 3, 6 or 8 gameweeks, sorted easiest first, with blank and double gameweeks | ✅ Built |
 | Lineup | Best XI, bench order, captain and vice-captain, with reasons | Stage 3 |
 | Transfers | Who to sell and buy, points hits, roll or use | Stage 4 |
 | Chips | The best gameweek for each chip you have left | Stage 5 |

@@ -124,3 +124,34 @@ body {
 
 .footer { max-width: 900px; margin: 0 auto; padding: 12px; font-size: 0.75rem; color: var(--muted); }
 code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+
+/* ---------- Fixtures tab ---------- */
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; font-size: 0.9rem; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.controls select { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.grid-wrap { overflow-x: auto; margin: 0 -14px; padding: 0 14px; }
+.fx-grid { border-collapse: separate; border-spacing: 2px; font-size: 0.8rem; width: 100%; }
+.fx-grid th { font-weight: 600; color: var(--muted); font-size: 0.75rem; text-align: center; white-space: nowrap; }
+.fx-grid .team-col {
+  position: sticky; left: 0; background: var(--card); text-align: left; color: var(--text);
+  font-size: 0.85rem; white-space: nowrap; padding-right: 4px; z-index: 1;
+}
+.fx-grid tr.owned .team-col { background: #f1e6f2; }
+@media (prefers-color-scheme: dark) { .fx-grid tr.owned .team-col { background: #33233a; } }
+.fx-grid .rank { display: inline-block; width: 1.2em; color: var(--muted); font-weight: normal; font-size: 0.75rem; }
+.fx-cell { padding: 0; }
+.fx-cell .fx { display: block; min-width: 34px; padding: 2px 1px; }
+.fx-cell.is-double { display: flex; flex-direction: column; gap: 1px; outline: 2px solid var(--accent-2); border-radius: 5px; }
+.fx-cell .fx-blank { font-size: 0.65rem; padding: 3px 2px; }
+.ease { text-align: center; font-weight: 700; }
+.owned-count {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 0.65rem; margin-left: 2px;
+}
+
+/* Small phones: use a bit less padding so the fixture grid fits without scrolling */
+@media (max-width: 420px) {
+  .view { padding: 8px; }
+  .card { padding: 10px; }
+  .grid-wrap { margin: 0 -10px; padding: 0 10px; }
+}

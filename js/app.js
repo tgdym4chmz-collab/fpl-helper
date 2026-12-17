@@ -3,10 +3,11 @@
 import { loadAll } from './data.js';
 import { ukDateTime, countdown, timeAgo, esc } from './format.js';
 import { renderSquad } from './views/squad.js';
+import { fixturesView } from './views/fixtures.js';
 
 const views = {
   squad: renderSquad,
-  fixtures: () => comingSoon('Fixture difficulty planner'),
+  fixtures: fixturesView,
   lineup: () => comingSoon('Starting XI and captain'),
   transfers: () => comingSoon('Transfer suggestions'),
   chips: () => comingSoon('Chip planner'),
@@ -38,7 +39,12 @@ function render() {
   const tab = (location.hash || '#squad').slice(1);
   const view = views[tab] || views.squad;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
-  document.getElementById('view').innerHTML = view(ctx);
+  // A view is either a function that returns HTML, or { render, bind } when it has
+  // controls (drop-downs, tick boxes) that need to react to clicks.
+  const root = document.getElementById('view');
+  const renderFn = typeof view === 'function' ? view : view.render;
+  root.innerHTML = renderFn(ctx);
+  if (view.bind) view.bind(root, ctx, render);
 }
 
 async function start() {
