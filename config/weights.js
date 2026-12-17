@@ -83,6 +83,12 @@ export const WEIGHTS = {
   shortlistPerPlayer: 8,
   pairPoolSize: 40,
 
+  // ---------------------------------------------------------------- League mode
+  // When "Optimise for" is set to a mini-league, players get up to this much extra
+  // value for decisions: popular players (among your rivals) if you're leading,
+  // differentials if you're chasing. 0.15 = at most 15%, so it only tips close calls.
+  leagueModeWeight: 0.15,
+
   // ---------------------------------------------------------------- Chips
   // How many gameweeks ahead the chip planner looks.
   chipPlannerGws: 12,

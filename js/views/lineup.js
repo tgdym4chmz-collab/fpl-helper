@@ -4,6 +4,7 @@ import { esc } from '../format.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 import { explainPlayer, sumParts, PART_LABELS } from '../model/explain.js';
 import { mySquad } from '../settings.js';
+import { decisionProjections, modeControl, bindModeControl, modeNote } from '../prefs.js';
 
 /** Chance he plays at all in the gameweek (any of his matches). */
 function gwPlayChance(g) {
@@ -76,7 +77,7 @@ function changesFromCurrent(ctx, rec, caps) {
   return out;
 }
 
-export function renderLineup(ctx) {
+function renderLineup(ctx) {
   if (!ctx.team) return `<section class="card"><p>Add your team ID first (see the Squad tab).</p></section>`;
   const gw = ctx.nextEvent?.id;
   if (!gw) return `<section class="card"><p>The season has finished.</p></section>`;
@@ -84,7 +85,14 @@ export function renderLineup(ctx) {
   const my = mySquad(ctx); // includes any transfers you've told the site you've made
   const squad = squadForGw(ctx, my.picks, gw);
   const rec = pickLineup(squad);
-  const caps = pickCaptains(rec.starters, ctx.W.captainRiskAversion);
+  // In league mode the captain choice leans towards (leading) or away from
+  // (chasing) the players your rivals captain. Shown xP stays the plain prediction.
+  const { situation } = decisionProjections(ctx);
+  const capPool = situation ? rec.starters.map((p) => ({ ...p, xp: p.xp * situation.captainFactor(p.id), plainXp: p.xp })) : rec.starters;
+  const capsRaw = pickCaptains(capPool, ctx.W.captainRiskAversion);
+  // Show plain numbers; the league tilt only affects the order.
+  const plain = (c) => (c.plainXp != null && c.xp ? { ...c, xp: c.plainXp, captainScore: c.captainScore * (c.plainXp / c.xp) } : c);
+  const caps = { captain: plain(capsRaw.captain), vice: plain(capsRaw.vice), ranked: capsRaw.ranked.map(plain) };
   const capTotal = rec.total + caps.captain.xp; // captain's points count twice
   const changes = changesFromCurrent(ctx, rec, caps);
 
@@ -97,6 +105,8 @@ export function renderLineup(ctx) {
   return `
     <section class="card">
       <h2>GW${gw} recommended lineup</h2>
+      ${modeControl(ctx)}
+      ${modeNote(ctx)}
       <div class="stats-grid">
         <div><span>Projected points</span><b>${capTotal.toFixed(1)}</b></div>
         <div><span>Formation</span><b>${rec.formation}</b></div>
@@ -131,3 +141,5 @@ export function renderLineup(ctx) {
       ${rec.bench.map((p, i) => playerRow(ctx, p, gw, ` <span class="muted small">${i === 0 ? 'GK' : i}</span>`)).join('')}
     </section>`;
 }
+
+export const lineupView = { render: renderLineup, bind: (root, ctx, rerender) => bindModeControl(root, rerender) };

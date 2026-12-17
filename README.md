@@ -139,6 +139,17 @@ The Rivals tab shows:
   with high EO that you don't own costs you ground whenever he scores.
 - **Differentials:** players you own that few rivals do. They're how you catch up.
 
+### League mode
+
+On the **Lineup** and **Transfers** tabs, the "Advice for" menu lets you switch from "Overall
+points" to one of your leagues. Your choice is saved in your browser only.
+- **Leading the league:** advice leans slightly towards players your rivals own and captain, so
+  their good weeks are your good weeks too and your lead stays safe.
+- **Chasing:** advice leans slightly towards differentials, because you can only catch up when
+  players they don't own score.
+- The lean is small (`leagueModeWeight` in `config/weights.js`, 0.15 = up to 15%), so it only
+  tips close decisions. The points shown are always the plain predictions.
+
 ## How transfers are decided
 
 The code is in `js/model/transfers.js` and `js/model/estimates.js`.

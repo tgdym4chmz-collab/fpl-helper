@@ -6,6 +6,7 @@ import { explainPlayer } from '../model/explain.js';
 import { mySquad, loadSettings, saveSettings, clearSettings } from '../settings.js';
 import { fixtureChips } from './squad.js';
 import { namesFor } from './lineup.js';
+import { decisionProjections, modeControl, bindModeControl, modeNote } from '../prefs.js';
 
 const state = { position: 'ALL' };
 
@@ -148,7 +149,7 @@ function render(ctx) {
   for (let gw = ctx.projFrom; gw <= ctx.projTo; gw++) gws.push(gw);
   const res = suggestTransfers({
     squad: my.squad, bank: my.bank, ft: my.ft, sellPrices: my.sellPrices, players: ctx.bootstrap.players,
-    proj: ctx.proj, gws, W: ctx.W,
+    proj: decisionProjections(ctx).proj, gws, W: ctx.W, // league-adjusted if league mode is on
     rules: { team_limit: ctx.bootstrap.rules.team_limit, maxFt: my.maxFt },
   });
   const posBtn = (p) => `<option value="${p}" ${state.position === p ? 'selected' : ''}>${p === 'ALL' ? 'All positions' : p}</option>`;
@@ -156,6 +157,8 @@ function render(ctx) {
   return `
     <section class="card">
       <h2>GW${my.gw} transfers</h2>
+      ${modeControl(ctx)}
+      ${modeNote(ctx)}
       <div class="stats-grid">
         <div><span>Free transfers</span><b>${my.ft}</b></div>
         <div><span>Bank</span><b>${price(my.bank)}</b></div>
@@ -180,6 +183,7 @@ function bind(root, ctx, rerender) {
   const gw = ctx.nextEvent?.id;
   const update = (fn) => { const s = loadSettings(gw); fn(s); saveSettings(s); rerender(); };
 
+  bindModeControl(root, rerender);
   root.querySelector('[data-ctl="position"]')?.addEventListener('change', (e) => { state.position = e.target.value; rerender(); });
   root.querySelectorAll('[data-set]').forEach((el) => el.addEventListener('change', () => update((s) => {
     const v = el.value === '' ? null : Number(el.value);

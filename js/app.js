@@ -4,7 +4,7 @@ import { loadAll } from './data.js';
 import { ukDateTime, countdown, timeAgo, esc } from './format.js';
 import { renderSquad } from './views/squad.js';
 import { fixturesView } from './views/fixtures.js';
-import { renderLineup } from './views/lineup.js';
+import { lineupView } from './views/lineup.js';
 import { transfersView } from './views/transfers.js';
 import { chipsView } from './views/chips.js';
 import { rivalsView } from './views/rivals.js';
@@ -16,7 +16,7 @@ const PROJECTION_GWS = 6; // how many gameweeks ahead to project
 const views = {
   squad: renderSquad,
   fixtures: fixturesView,
-  lineup: renderLineup,
+  lineup: lineupView,
   transfers: transfersView,
   chips: chipsView,
   rivals: rivalsView,
