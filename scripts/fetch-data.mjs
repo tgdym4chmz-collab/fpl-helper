@@ -6,12 +6,15 @@
 //
 // No login, password or email is ever used: only public endpoints.
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { trimBootstrap, trimFixture, mergeLive, trimTeam, RECENT_FIELDS } from './lib/transform.mjs';
 import { isFetchDue } from './lib/schedule.mjs';
 import { RIVALS, leaguesToFollow, pickRivals, trimStandings, trimManager } from './lib/rivals.mjs';
+import { seasonLabel, seasonFileName, isSeasonComplete, seasonPhase, buildArchive } from '../js/model/season.js';
+import { buildModel } from '../js/model/xp.js';
+import { WEIGHTS } from '../config/weights.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -22,10 +25,10 @@ async function getJson(endpoint, tries = 3) {
   for (let i = 1; ; i++) {
     try {
       const res = await fetch(`${API}/${endpoint}`, { headers: { 'User-Agent': 'fpl-helper (personal use)' } });
-      if (!res.ok) throw new Error(`${endpoint}: HTTP ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(`${endpoint}: HTTP ${res.status}`), { status: res.status });
       return await res.json();
     } catch (err) {
-      if (i >= tries) throw err;
+      if (i >= tries || err.status === 404) throw err; // 404 = doesn't exist, so don't retry
       await new Promise((r) => setTimeout(r, 2000 * i));
     }
   }
@@ -38,12 +41,19 @@ async function readJson(file, fallback = null) {
 const save = (name, obj) => writeFile(path.join(DATA, name), JSON.stringify(obj) + '\n');
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const exists = (file) => access(file).then(() => true, () => false);
 
 async function fetchRivals(team, config) {
   const leagues = [];
   const wanted = new Map();
   for (const l of leaguesToFollow(team.leagues, config.leagueIds || [])) {
-    const data = await getJson(`leagues-classic/${l.id}/standings/`);
+    let data;
+    try {
+      data = await getJson(`leagues-classic/${l.id}/standings/`);
+    } catch (err) {
+      console.log(`Skipping league ${l.id}: ${err.message}`); // e.g. deleted, or a new season's league
+      continue;
+    }
     const listed = (config.leagueIds || []).includes(l.id);
     if (data.standings.has_next && !listed) {
       console.log(`Skipping ${l.name}: more than ${RIVALS.maxLeagueSize} managers (add its id to leagueIds to follow it)`);
@@ -109,23 +119,48 @@ async function main() {
   for (const gw of recentGws) live.push([gw, await getJson(`event/${gw}/live/`)]);
   const recent = { gameweeks: recentGws, fields: RECENT_FIELDS, players: mergeLive(live) };
 
+  const season = seasonLabel(bootstrap.events);
+  const phase = seasonPhase(bootstrap.events);
+  console.log(`Season ${season}, phase: ${phase}`);
+
+  // Your team. Team IDs are new every season, so config/team.json says which season
+  // its ID is for. If that's an old season, we don't download anything: the same
+  // number could now be someone else's team.
   let team = null;
-  if (teamId) {
-    console.log(`Downloading team ${teamId}...`);
-    const [entry, history, transfers] = await Promise.all([
-      getJson(`entry/${teamId}/`), getJson(`entry/${teamId}/history/`), getJson(`entry/${teamId}/transfers/`),
-    ]);
-    // The latest picks you can see publicly are for the current (most recent) gameweek.
-    // Transfers you've made for the NEXT gameweek only become public after its deadline.
-    const picksEvent = entry.current_event || current?.id;
-    const picks = picksEvent ? await getJson(`entry/${teamId}/event/${picksEvent}/picks/`) : null;
-    team = trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds: config.leagueIds || [] });
-  } else {
+  let teamStatus = 'ok';
+  if (!teamId) {
+    teamStatus = 'no-id';
     console.log('No team ID set in config/team.json, so skipping team data.');
+  } else if (config.season && config.season !== season) {
+    teamStatus = 'wrong-season';
+    console.log(`config/team.json is for ${config.season} but this is ${season}: update teamId and season.`);
+  } else {
+    console.log(`Downloading team ${teamId}...`);
+    try {
+      const [entry, history, transfers] = await Promise.all([
+        getJson(`entry/${teamId}/`), getJson(`entry/${teamId}/history/`), getJson(`entry/${teamId}/transfers/`),
+      ]);
+      // The latest picks you can see publicly are for the current (most recent) gameweek.
+      // Transfers you've made for the NEXT gameweek only become public after its deadline.
+      // Before your first deadline there are no public picks yet.
+      const picksEvent = entry.current_event || null;
+      const picks = picksEvent ? await getJson(`entry/${teamId}/event/${picksEvent}/picks/`).catch(() => null) : null;
+      team = trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds: config.leagueIds || [] });
+      if (!team.picks.length) teamStatus = 'no-squad';
+    } catch (err) {
+      if (err.status !== 404) throw err; // a real problem: fail so it's noticed
+      teamStatus = 'not-found';
+      console.log(`Team ${teamId} not found on the FPL site. Check teamId in config/team.json.`);
+    }
+  }
+  if (!team) {
+    // Don't leave an old season's team lying around: its player ids mean other players now.
+    await rm(path.join(DATA, 'team.json'), { force: true });
+    await rm(path.join(DATA, 'rivals.json'), { force: true });
   }
 
   // Mini-league rivals: refreshed after each deadline and every 12 hours.
-  if (team) {
+  if (team?.picks.length) {
     const old = await readJson(path.join(DATA, 'rivals.json'), null);
     const ageHours = old ? (Date.now() - new Date(old.updatedAt)) / 3600e3 : Infinity;
     if (!old || old.gw !== team.picks_event || ageHours >= RIVALS.refreshHours || process.argv.includes('--rivals')) {
@@ -140,6 +175,9 @@ async function main() {
   const meta = {
     updatedAt: new Date().toISOString(),
     teamId: teamId ? Number(teamId) : null,
+    season,
+    phase,
+    teamStatus,
     currentEvent: current?.id ?? null,
     nextEvent: next?.id ?? null,
     nextDeadline: next?.deadline_time ?? null,
@@ -150,7 +188,21 @@ async function main() {
   await save('recent.json', recent);
   if (team) await save('team.json', team);
   await save('meta.json', meta);
-  console.log(`Saved. Next deadline: GW${meta.nextEvent} at ${meta.nextDeadline}`);
+
+  // End of season: save a snapshot of everyone's numbers, once, for next season's
+  // early weeks (and keep a copy per season in data/seasons/).
+  if (isSeasonComplete(bootstrap.events)) {
+    const file = path.join(DATA, 'seasons', `${seasonFileName(season)}.json`);
+    if (!(await exists(file))) {
+      const model = buildModel({ bootstrap, fixtures, recent }, WEIGHTS);
+      const archive = buildArchive({ bootstrap, model });
+      await mkdir(path.join(DATA, 'seasons'), { recursive: true });
+      await writeFile(file, JSON.stringify(archive) + '\n');
+      await save('last-season.json', archive);
+      console.log(`Season ${season} finished: saved its snapshot to data/seasons/ and data/last-season.json`);
+    }
+  }
+  console.log(meta.nextEvent ? `Saved. Next deadline: GW${meta.nextEvent} at ${meta.nextDeadline}` : 'Saved. No upcoming deadline (season finished).');
 }
 
 main().catch((err) => {

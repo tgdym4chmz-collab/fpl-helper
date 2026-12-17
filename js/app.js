@@ -10,6 +10,8 @@ import { chipsView } from './views/chips.js';
 import { rivalsView } from './views/rivals.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
+import { seasonLabel, seasonPhase, teamState } from './model/season.js';
+import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
 const PROJECTION_GWS = 6; // how many gameweeks ahead to project
 
@@ -34,16 +36,26 @@ function updateHeader() {
       ? `<b>GW${ev.id} deadline</b> in <b class="${new Date(ev.deadline_time) - Date.now() < 24 * 3600e3 ? 'urgent' : ''}">${left}</b> <span class="muted">(${ukDateTime(ev.deadline_time)})</span>`
       : `<b>GW${ev.id} deadline has passed</b> <span class="muted">— waiting for new data</span>`;
   } else {
-    deadlineEl.textContent = 'No upcoming deadline';
+    deadlineEl.textContent = ctx.phase === 'finished' ? `Season ${ctx.season} finished — see you next season` : 'No upcoming deadline';
   }
   const age = Date.now() - new Date(ctx.meta.updatedAt).getTime();
   updatedEl.innerHTML = `Data updated ${timeAgo(ctx.meta.updatedAt)}${age > 12 * 3600e3 ? ' <span class="badge warn">may be out of date</span>' : ''}`;
+}
+
+// When there's no live squad to advise on, some tabs show something else instead.
+function special(tab) {
+  if (ctx.phase === 'finished') return seasonOverView(ctx);
+  if (teamState(ctx.meta, ctx.team) === 'ok' || tab === 'fixtures') return null;
+  if (['squad', 'transfers', 'lineup'].includes(tab)) return teamNotice(ctx) + squadBuilderView(ctx);
+  return teamNotice(ctx);
 }
 
 function render() {
   const tab = (location.hash || '#squad').slice(1);
   const view = views[tab] || views.squad;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  const other = special(tab);
+  if (other != null) { document.getElementById('view').innerHTML = other; return; }
   // A view is either a function that returns HTML, or { render, bind } when it has
   // controls (drop-downs, tick boxes) that need to react to clicks.
   const root = document.getElementById('view');
@@ -58,6 +70,8 @@ async function start() {
     // Work out expected points for every player for the next few gameweeks.
     const from = ctx.nextEvent?.id ?? 38;
     ctx.W = WEIGHTS;
+    ctx.season = seasonLabel(ctx.bootstrap.events);
+    ctx.phase = seasonPhase(ctx.bootstrap.events);
     ctx.model = buildModel(ctx, WEIGHTS);
     ctx.projFrom = from;
     ctx.projTo = Math.min(from + PROJECTION_GWS - 1, 38);

@@ -23,6 +23,7 @@ const PLAYER_NUMBER_FIELDS = [
 export function trimPlayer(p) {
   const out = {
     id: p.id,
+    code: p.code, // stays the same every season (ids don't)
     web_name: p.web_name,
     first_name: p.first_name,
     second_name: p.second_name,

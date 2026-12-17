@@ -103,6 +103,22 @@ export const WEIGHTS = {
   // player gets two matches).
   chipDoubleMultiplier: 1.7,
 
+  // ---------------------------------------------------------------- New season
+  // Early in a season there's little data, so the model leans on last season's
+  // snapshot (data/last-season.json, saved automatically when a season ends).
+  // A player's last-season minutes count this much as "evidence" (0.5 = half as
+  // much as this season's), up to this many minutes.
+  lastSeasonWeight: 0.5,
+  lastSeasonMaxMinutes: 2700,
+  // Team strength: last season counts as this many matches of evidence.
+  lastSeasonTeamMatches: 10,
+  // Newly promoted clubs, which weren't in last season's snapshot.
+  // 1 = average. Attack below 1 = scores less; defence above 1 = concedes more.
+  promotedTeamStrength: { attack: 0.8, defence: 1.2 },
+  // Start chance: a guess (last season's share, or from price) counts as this many
+  // matches, then real starts take over.
+  startShrinkMatches: 4,
+
   // ---------------------------------------------------------------- Flags
   // A starter with less than this chance of starting gets a "rotation risk" warning.
   rotationRiskBelow: 0.7,

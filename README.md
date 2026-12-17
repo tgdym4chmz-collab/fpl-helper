@@ -58,12 +58,12 @@ saves a copy of the data in the repo.
 
 | Path | What it's for |
 |---|---|
-| `config/team.json` | Your team ID, leagues to follow, GitHub username for reminders, site address |
+| `config/team.json` | The season, your team ID for that season, leagues to follow, GitHub username for reminders, site address |
 | `scripts/fetch-data.mjs` | Downloads the data |
 | `scripts/lib/` | Helpers for trimming the data and the download timetable |
 | `js/model/` | The rules and maths, used by both the site and the tests |
 | `js/views/` | One file per tab |
-| `data/` | Saved data. **Don't edit by hand**: the Action overwrites it |
+| `data/` | Saved data. **Don't edit by hand**: the Action overwrites it. `data/seasons/` keeps one snapshot per finished season |
 | `tests/` | Automatic checks of the rules |
 
 ### FPL API endpoints used (checked working December 2026)
@@ -254,11 +254,40 @@ npm test
 Edit `config/team.json` and change `teamId`. To find a team ID, open the **Points** page on
 fantasy.premierleague.com in a browser. The number after `/entry/` in the address bar is the ID.
 
-## Later: full-season planner (not built yet)
+## Season to season
 
-The plan for next season is to add:
-- a starting squad builder
-- fixture planning across more than 6 gameweeks
-- a season-long chip strategy
+The site is built to keep working every season without code changes.
 
+| When | What happens by itself |
+|---|---|
+| **End of the season** (GW38 final) | A snapshot of every player's and club's numbers is saved to `data/last-season.json` (and a copy in `data/seasons/`). The site shows your final points, rank and league positions, plus the checklist below. |
+| **Summer break** | The data keeps refreshing every 6 hours, waiting for the new game. |
+| **New game opens** (usually July) | The site spots the new season. Your old team ID is ignored (IDs are new each season, so the old number could now be someone else's team) and the site asks you to update it. |
+| **Before your first deadline** | Your squad isn't public yet, so the Squad, Lineup and Transfers tabs suggest a **starting squad** for £100m, judged over the first 6 gameweeks. |
+| **First weeks of the season** | Predictions lean on last season's snapshot: each player's own per-90 numbers and how often he started, and each club's strength. Promoted clubs start as below average. As this season's matches build up, they take over. Settings: the *New season* section of `config/weights.js`. |
+| **Reminders** | Each reminder issue is tagged with its season, so GW1 next season never gets mixed up with GW1 this season. |
+
+If a team or league ID stops working, the rest of the data still downloads: the site tells you
+what's wrong instead of breaking.
+
+### Each summer: your checklist (about 10 minutes)
+
+1. When the new FPL game opens, sign in on the FPL website or app and **register your team**.
+   You don't need to pick a squad yet: the site will suggest one.
+2. Find your **new team ID** (see *Changing the team* above).
+3. On GitHub, edit `config/team.json`: put the new ID in `teamId`, and the new season in `season`,
+   for example `"2027/28"`. Commit the change.
+4. **Leagues:** open each mini-league on the FPL website and check the number in its address still
+   matches `leagueIds`. Update any that have changed.
+5. **Rules:** read the FPL rules page for changes. Chips, prices, squad rules and points per action
+   are read from the game automatically. These are not, so check them in `config/weights.js`:
+   - `defconThreshold` (defensive contributions needed for points: 10 for defenders, 12 for others in 2026/27)
+   - `hitCost` (points per extra transfer: 4 in 2026/27)
+6. Run the **Fetch FPL data** Action once by hand (Actions tab → Fetch FPL data → Run workflow) and
+   check the site.
+
+## Later: full-season planner
+
+Built so far: the starting squad builder (above), and chip planning up to 12 gameweeks ahead.
+Still to come: fixture planning across more than 6 gameweeks and a season-long chip strategy.
 The points model already works for any range of gameweeks, so this mainly means adding new screens.

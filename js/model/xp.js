@@ -11,7 +11,18 @@
 //  adjustable numbers are in config/weights.js.
 // ============================================================================
 
+import { seasonLabel } from './season.js';
+
 const POS_KEYS = ['GKP', 'DEF', 'MID', 'FWD'];
+
+// Typical per-90 numbers for regular players (from 2026/27). Only used at the very
+// start of a season when there's no end-of-season snapshot to use instead.
+const DEFAULT_PRIOR = {
+  GKP: { xg: 0, xa: 0.002, dc: 0, saves: 2.95, bonus: 0.3, yc: 0.04, rc: 0 },
+  DEF: { xg: 0.064, xa: 0.057, dc: 7.9, saves: 0, bonus: 0.19, yc: 0.19, rc: 0.009 },
+  MID: { xg: 0.163, xa: 0.131, dc: 8.5, saves: 0, bonus: 0.33, yc: 0.21, rc: 0.008 },
+  FWD: { xg: 0.458, xa: 0.054, dc: 4.2, saves: 0, bonus: 0.7, yc: 0.17, rc: 0.008 },
+};
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -47,8 +58,10 @@ const shrink = (total, minutes, priorPer90, priorMinutes) =>
  * Builds everything the model needs that is shared between players:
  * team strengths, positional averages and recent minutes.
  */
-export function buildModel({ bootstrap, fixtures, recent }, W) {
+export function buildModel({ bootstrap, fixtures, recent, lastSeason = null }, W) {
   const teams = bootstrap.teams.map((t) => t.id);
+  // Last season's snapshot, if we have one (and it really is from an earlier season).
+  const last = lastSeason && lastSeason.season !== seasonLabel(bootstrap.events) ? lastSeason : null;
   const finished = fixtures.filter((f) => f.finished && f.team_h_score != null);
 
   // ---- Team strength: goals for and against per match, real and expected.
@@ -68,13 +81,24 @@ export function buildModel({ bootstrap, fixtures, recent }, W) {
   }
   const totalPlayed = [...stat.values()].reduce((a, s) => a + s.played, 0) || 1;
   const mix = (goals, xg) => W.actualGoalsWeight * goals + (1 - W.actualGoalsWeight) * xg;
-  const leagueAvg = [...stat.values()].reduce((a, s) => a + mix(s.gf, s.xgf), 0) / totalPlayed || 1.4;
+  const goalsSum = [...stat.values()].reduce((a, s) => a + mix(s.gf, s.xgf), 0);
+  const leagueAvg = last
+    ? (goalsSum + last.leagueAvg * 60) / (totalPlayed + 60) // last season counts as 3 gameweeks of matches
+    : goalsSum / totalPlayed || 1.4;
 
   const strength = new Map();
+  const codeOf = new Map(bootstrap.teams.map((t) => [t.id, t.code]));
   for (const [id, s] of stat) {
-    const k = W.teamShrinkMatches;
-    const attack = (mix(s.gf, s.xgf) + leagueAvg * k) / (s.played + k) / leagueAvg;
-    const defence = (mix(s.ga, s.xga) + leagueAvg * k) / (s.played + k) / leagueAvg; // >1 = leaky
+    // Small samples are pulled towards a starting guess: average (1.0), or with a
+    // snapshot, last season's strength (promoted clubs get a weaker default).
+    let k = W.teamShrinkMatches;
+    let base = { attack: 1, defence: 1 };
+    if (last) {
+      k = W.lastSeasonTeamMatches;
+      base = last.teams[codeOf.get(id)] || W.promotedTeamStrength;
+    }
+    const attack = (mix(s.gf, s.xgf) + leagueAvg * k * base.attack) / (s.played + k) / leagueAvg;
+    const defence = (mix(s.ga, s.xga) + leagueAvg * k * base.defence) / (s.played + k) / leagueAvg; // >1 = leaky
     strength.set(id, { attack, defence, played: s.played });
   }
 
@@ -82,6 +106,7 @@ export function buildModel({ bootstrap, fixtures, recent }, W) {
   const prior = {};
   for (const pos of POS_KEYS) {
     const regs = bootstrap.players.filter((p) => p.position === pos && p.minutes >= 450);
+    if (regs.length < 10) { prior[pos] = last?.prior?.[pos] || DEFAULT_PRIOR[pos]; continue; } // too early in the season
     const mins = regs.reduce((a, p) => a + p.minutes, 0) || 1;
     const per90 = (field) => (regs.reduce((a, p) => a + (p[field] || 0), 0) / mins) * 90;
     prior[pos] = {
@@ -101,19 +126,31 @@ export function buildModel({ bootstrap, fixtures, recent }, W) {
   const fieldIndex = Object.fromEntries(recent.fields.map((f, i) => [f, i]));
 
   const deadlines = new Map(bootstrap.events.map((e) => [e.id, e.deadline_time]));
-  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, recent, recentMatches, fieldIndex, deadlines };
+  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, recent, recentMatches, fieldIndex, deadlines, last };
 }
 
 /** The player's per-90 rates, blending season and recent form, steadied for small samples. */
 export function playerRates(model, p) {
   const { W, prior, recent, fieldIndex: F } = model;
-  const pr = prior[p.position];
+  let pr = prior[p.position];
+  let priorMinutes = W.shrinkMinutes;
+  // With last season's numbers for him, start from those instead of a typical player's.
+  const ls = model.last?.players?.[p.code];
+  if (ls && ls.pos === p.position && ls.minutes > 0) {
+    const fromLast = (total, posRate) => shrink(total, ls.minutes, posRate, W.shrinkMinutes);
+    pr = {
+      xg: fromLast(ls.xg, pr.xg), xa: fromLast(ls.xa, pr.xa), dc: fromLast(ls.dc, pr.dc),
+      saves: fromLast(ls.saves, pr.saves), bonus: fromLast(ls.bonus, pr.bonus),
+      yc: fromLast(ls.yc, pr.yc), rc: fromLast(ls.rc, pr.rc),
+    };
+    priorMinutes = W.shrinkMinutes + Math.min(ls.minutes, W.lastSeasonMaxMinutes) * W.lastSeasonWeight;
+  }
   const rows = recent.players[p.id] || [];
   const sum = (field) => rows.reduce((a, r) => a + (r[F[field]] || 0), 0);
   const rMin = sum('minutes');
 
   const blend = (seasonTotal, recentTotal, priorRate) => {
-    const season = shrink(seasonTotal, p.minutes || 0, priorRate, W.shrinkMinutes);
+    const season = shrink(seasonTotal, p.minutes || 0, priorRate, priorMinutes);
     if (recentTotal == null) return season;
     const rec = shrink(recentTotal, rMin, season, W.shrinkMinutes); // recent is steadied towards his season rate
     return W.recentFormWeight * rec + (1 - W.recentFormWeight) * season;
@@ -170,16 +207,32 @@ export function availability(model, p, ahead, deadline) {
   return clamp(now + W.injuryRecoveryPerGw * ahead, 0, 100) / 100;
 }
 
+// With nothing else to go on (a new signing at the start of a season), dearer
+// players are more likely to start. Rough, and replaced by real starts quickly.
+export function priceStartGuess(p) {
+  const floor = { GKP: 40, DEF: 40, MID: 45, FWD: 45 }[p.position] ?? 45;
+  return clamp(((p.now_cost || 0) - floor) / 25, 0.1, 0.9);
+}
+
 /** How often he starts when fit, and how long he plays when he does. */
 export function minutesProfile(model, p) {
   const { W, strength, recent, recentMatches, fieldIndex: F } = model;
   const teamPlayed = strength.get(p.team)?.played || 0;
-  const seasonStart = teamPlayed ? clamp((p.starts || 0) / teamPlayed, 0, 1) : 0;
+  const ls = model.last?.players?.[p.code];
+  let seasonStart = teamPlayed ? clamp((p.starts || 0) / teamPlayed, 0, 1) : 0;
+  // Early in a season (or with last season's numbers), start from a guess and let
+  // this season's starts take over as they build up.
+  if (ls || teamPlayed < W.teamShrinkMatches) {
+    const guess = ls?.teamMatches ? clamp(ls.starts / ls.teamMatches, 0, 1) : priceStartGuess(p);
+    const k = W.startShrinkMatches;
+    seasonStart = clamp(((p.starts || 0) + guess * k) / (teamPlayed + k), 0, 1);
+  }
   const rows = recent.players[p.id] || [];
   const rMatches = recentMatches.get(p.team) || 0;
   const recentStart = rMatches ? clamp(rows.reduce((a, r) => a + r[F.starts], 0) / rMatches, 0, 1) : seasonStart;
   const pStart = W.recentStartsWeight * recentStart + (1 - W.recentStartsWeight) * seasonStart;
-  const minsPerStart = p.starts ? clamp(p.minutes / p.starts, 30, 90) : 70;
+  const minsPerStart = p.starts ? clamp(p.minutes / p.starts, 30, 90)
+    : ls?.starts ? clamp(ls.minutes / ls.starts, 30, 90) : 70;
   const p60GivenStart = clamp((minsPerStart - 45) / 40, 0.1, 0.97);
   return { pStart, minsPerStart, p60GivenStart };
 }

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WEIGHTS } from '../config/weights.js';
 import { weeklyAdvice, adviceFingerprint } from '../js/model/advice.js';
+import { seasonLabel } from '../js/model/season.js';
 import { decideReminder, formatAdvice, marker, readMarker } from './lib/reminder.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,8 +45,10 @@ async function main() {
     readJson('data/meta.json'), readJson('config/team.json'),
   ]);
   const team = await readJson('data/team.json').catch(() => null);
-  const advice = weeklyAdvice({ bootstrap, fixtures, recent, team }, WEIGHTS);
-  if (!advice) { console.log('No upcoming deadline or no team: nothing to do.'); return; }
+  const lastSeason = await readJson('data/last-season.json').catch(() => null);
+  const advice = weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, WEIGHTS);
+  if (!advice) { console.log('No upcoming deadline, or no squad yet: nothing to do.'); return; }
+  const season = seasonLabel(bootstrap.events);
   const fp = adviceFingerprint(advice);
   const opts = { events: bootstrap.events, siteUrl: config.siteUrl, mention: config.notifyGithubUser, updatedAt: meta.updatedAt };
 
@@ -60,12 +63,14 @@ async function main() {
   for (const it of issues) {
     const m = readMarker(it.body);
     if (!m) continue;
-    // Close reminders for gameweeks whose deadline has passed.
-    if (m.gw < advice.gw && it.state === 'open') {
+    // Reminders from before season labels were added were all 2026/27.
+    const sameSeason = (m.season || '2026/27') === season;
+    // Close reminders for gameweeks whose deadline has passed (or from an earlier season).
+    if ((!sameSeason || m.gw < advice.gw) && it.state === 'open') {
       await gh('PATCH', `/issues/${it.number}`, { state: 'closed', state_reason: 'completed' });
       console.log(`Closed #${it.number} (GW${m.gw})`);
     }
-    if (m.gw === advice.gw && !issue) issue = it;
+    if (sameSeason && m.gw === advice.gw && !issue) issue = it;
   }
 
   // What's been posted for this gameweek so far.
@@ -79,7 +84,7 @@ async function main() {
 
   const action = decideReminder({ now: new Date(), deadline: advice.deadline, issue: state, fingerprint: fp });
   console.log(`GW${advice.gw}: ${action}`);
-  const stamp = (kind) => marker({ gw: advice.gw, kind, fp, at: new Date().toISOString() });
+  const stamp = (kind) => marker({ season, gw: advice.gw, kind, fp, at: new Date().toISOString() });
 
   if (action === 'create') {
     const created = await gh('POST', '/issues', {

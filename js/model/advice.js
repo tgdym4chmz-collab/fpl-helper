@@ -14,14 +14,14 @@ const gwPlay = (g) => (!g || !g.fixtures.length ? 0 : 1 - g.fixtures.reduce((a, 
  * @param {object} data  { bootstrap, fixtures, recent, team }
  * @param {object} W     weights
  */
-export function weeklyAdvice({ bootstrap, fixtures, recent, team }, W, overrides = {}) {
+export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, W, overrides = {}) {
   const next = bootstrap.events.find((e) => e.is_next);
-  if (!next || !team) return null;
+  if (!next || !team?.picks?.length) return null; // no deadline, or no squad yet
   const gw = next.id;
   const playersById = new Map(bootstrap.players.map((p) => [p.id, p]));
   const to = Math.min(gw + W.chipPlannerGws - 1, 38);
   // The website passes in projections it has already worked out (faster).
-  const proj = overrides.proj || projectAll(buildModel({ bootstrap, fixtures, recent }, W), bootstrap.players, gw, to);
+  const proj = overrides.proj || projectAll(buildModel({ bootstrap, fixtures, recent, lastSeason }, W), bootstrap.players, gw, to);
   const gws = [];
   for (let g = gw; g <= Math.min(gw + 5, 38); g++) gws.push(g);
 
