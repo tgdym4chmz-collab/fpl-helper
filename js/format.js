@@ -41,3 +41,16 @@ export const ordinal = (n) => (n == null ? '–' : n.toLocaleString('en-GB'));
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+/**
+ * Set-piece duties in a few words, e.g. "Penalties (1st) · Corners (2nd)".
+ * FPL lists each team's takers in order; only the first two matter much.
+ */
+export function setPieces(p) {
+  const nth = (n) => (n === 1 ? '1st' : '2nd');
+  return [
+    ['Penalties', p.penalties_order],
+    ['Free kicks', p.direct_freekicks_order],
+    ['Corners', p.corners_and_indirect_freekicks_order],
+  ].filter(([, n]) => n === 1 || n === 2).map(([k, n]) => `${k} (${nth(n)})`).join(' · ');
+}

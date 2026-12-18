@@ -12,7 +12,7 @@ using a team ID.
 | Tab | What it shows | Status |
 |---|---|---|
 | Home | The plan in plain words: what to do before the next deadline (with an "I've made these transfers" button), **your team on a pitch** (now, or after the suggested transfers), your live score during a gameweek, the plan for the next 5 weeks, chips, your leagues, **charts of your season** (points against the average, overall rank), and how the site works | ✅ Built |
-| Squad | Your 15 players, with price, form, next 5 fixtures, injury news, price trends and chips left. **Your team news**: set a player's chance of playing yourself | ✅ Built |
+| Squad | Your 15 players, with price, form, next 5 fixtures, injury news, price trends, set-piece duties and chips left. **Your team news**: set a player's chance of playing yourself | ✅ Built |
 | Fixtures | A fixture planner up to the end of the season (3, 6, 8, 12 gameweeks or the rest of the season), rated by FPL difficulty or by the points model for attackers or defenders, plus the best teams to target in each 4-week block | ✅ Built |
 | Lineup | Best XI on a pitch, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, **price watch**, **compare players** side by side, and corrections to estimates | ✅ Built |

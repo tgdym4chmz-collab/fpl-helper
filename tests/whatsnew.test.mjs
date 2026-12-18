@@ -30,3 +30,9 @@ test('advice changes are ignored after you have made transfers or in a new gamew
   assert.deepEqual(describeChanges(base, cur), []);
   assert.deepEqual(describeChanges(base, { ...cur, made: 0, gw: 17 }), []);
 });
+
+import { setPieces } from '../js/format.js';
+test('set-piece text lists first and second choice duties only', () => {
+  assert.equal(setPieces({ penalties_order: 1, direct_freekicks_order: 3, corners_and_indirect_freekicks_order: 2 }), 'Penalties (1st) · Corners (2nd)');
+  assert.equal(setPieces({ penalties_order: null }), '');
+});

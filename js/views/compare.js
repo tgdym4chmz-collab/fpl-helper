@@ -1,7 +1,7 @@
 // "Compare players": up to 3 players side by side — price, form, chance of
 // playing, expected points for each of the next 6 gameweeks, and fixtures.
 
-import { esc, price } from '../format.js';
+import { esc, price, setPieces } from '../format.js';
 import { marketTrend } from '../model/market.js';
 
 const state = { ids: [] }; // remembered while the page is open
@@ -37,6 +37,7 @@ export function compareCard(ctx, defaults = []) {
         ${gws.map((g) => row(`GW${g}`, players.map((p) => xp(p, g)), (v, p) => `${v.toFixed(1)} <span class="muted small">${esc(fx(p, g))}</span>`)).join('')}
         ${row('Chance of playing', players.map(chance), (v) => `${v}%`)}
         ${row('Starts when fit', players.map((p) => Math.round((ctx.proj.get(p.id)?.mins?.pStart ?? 0) * 100)), (v) => `${v}%`)}
+        <tr><th>Set pieces</th>${players.map((p) => `<td class="small">${esc(setPieces(p) || '–')}</td>`).join('')}</tr>
         ${row('Form', players.map((p) => p.form ?? 0), (v) => v.toFixed(1))}
         ${row('Total points', players.map((p) => p.total_points ?? 0), (v) => v)}
         ${row('Owned by', players.map((p) => p.selected_by_percent ?? 0), (v) => `${v}%`, false)}

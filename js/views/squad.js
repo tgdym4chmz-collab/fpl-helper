@@ -1,6 +1,6 @@
 // The "Squad" tab: your current 15 players, with prices, form, fixtures and news.
 
-import { price, ordinal, esc, ukDateTime } from '../format.js';
+import { price, ordinal, esc, ukDateTime, setPieces } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
@@ -51,6 +51,8 @@ function playerCard(ctx, pick, fromGw) {
   const tr = marketTrend(p, ctx.bootstrap.total_players);
   const trend = tr.level ? `<div class="trend ${tr.level}">${tr.level.startsWith('up') ? '💹' : '📉'} ${esc(TREND_TEXT[tr.level])} (${tr.netText} net this week)</div>` : '';
   const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
+  const sp = setPieces(p);
+  const setPiece = sp ? `<div class="setpiece small muted" title="Set-piece duties, as listed by FPL">🎯 ${esc(sp)}</div>` : '';
   return `
     <article class="player ${p.status !== 'a' ? 'flagged' : ''}">
       <div class="player-top">
@@ -68,7 +70,7 @@ function playerCard(ctx, pick, fromGw) {
         </div>
       </div>
       <div class="fixtures-row" aria-label="Next fixtures">${fixtureChips(ctx, p.team, fromGw, FIXTURES_SHOWN)}</div>
-      ${news}${trend}
+      ${setPiece}${news}${trend}
     </article>`;
 }
 
