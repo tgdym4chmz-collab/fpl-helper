@@ -9,6 +9,7 @@ import { lineupView } from './views/lineup.js';
 import { transfersView } from './views/transfers.js';
 import { chipsView } from './views/chips.js';
 import { rivalsView } from './views/rivals.js';
+import { playersView } from './views/players.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 import { loadOverrides, applyOverrides } from './overrides.js';
@@ -25,6 +26,7 @@ const views = {
   transfers: transfersView,
   chips: chipsView,
   rivals: rivalsView,
+  players: playersView,
 };
 
 let ctx = null;
@@ -48,7 +50,7 @@ function updateHeader() {
 // When there's no live squad to advise on, some tabs show something else instead.
 function special(tab) {
   if (ctx.phase === 'finished') return seasonOverView(ctx);
-  if (teamState(ctx.meta, ctx.team) === 'ok' || tab === 'fixtures') return null;
+  if (teamState(ctx.meta, ctx.team) === 'ok' || tab === 'fixtures' || tab === 'players') return null;
   if (['home', 'squad', 'transfers', 'lineup'].includes(tab)) return teamNotice(ctx) + squadBuilderView(ctx);
   return teamNotice(ctx);
 }

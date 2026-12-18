@@ -227,7 +227,7 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 /* Small phones: fit the tabs across (they scroll sideways if the screen is very narrow) */
 @media (max-width: 420px) {
   .tabs { padding: 0 2px; gap: 0; justify-content: space-between; }
-  .tabs a { padding: 8px 4px; font-size: 0.8rem; }
+  .tabs a { padding: 8px 3px; font-size: 0.76rem; }
 }
 .todo li.done { color: var(--ok); }
 .todo li.done div { color: var(--text); }
@@ -343,3 +343,12 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .compare td.best { background: #1d3a2a; } }
 .h2h-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .h2h-cols ul { padding-left: 18px; margin: 4px 0; }
+
+/* Players tab */
+.players-table th button.sort { text-decoration: none; font-weight: 600; color: inherit; white-space: nowrap; }
+.players-table th button.sort.on { color: var(--accent); }
+.players-table tr.mine td { background: rgba(0, 168, 107, 0.08); }
+.players-table td { vertical-align: top; }
+.form-grid label.check { flex-direction: row; align-items: center; gap: 6px; }
+.players-table td.num { white-space: nowrap; }
+.players-table { font-size: 0.85rem; }

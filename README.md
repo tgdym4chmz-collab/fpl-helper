@@ -16,6 +16,7 @@ using a team ID.
 | Fixtures | A fixture planner up to the end of the season (3, 6, 8, 12 gameweeks or the rest of the season), rated by FPL difficulty or by the points model for attackers or defenders, plus the best teams to target in each 4-week block | ✅ Built |
 | Lineup | Best XI on a pitch, bench order, captain and vice-captain, with reasons and a checklist of changes | ✅ Built |
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, **price watch**, **compare players** side by side, and corrections to estimates | ✅ Built |
+| Players | **Player predictions** for every player: expected points for the next 1–6 gameweeks, value (points per £1m), form, ownership and price trend. Filter by position, price and name; tap a heading to sort | ✅ Built |
 | Chips | A season-long plan for every chip you have left, a season chip map, strategy notes and a suggested Free Hit team | ✅ Built |
 | Rivals | Your mini-leagues: gaps, rivals' captains and chips left, **head to head** against any rival, players they own that you don't, your differentials, projected points | ✅ Built |
 
