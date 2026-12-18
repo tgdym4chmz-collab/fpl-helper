@@ -13,7 +13,8 @@ import { trimBootstrap, trimFixture, mergeLive, trimTeam, RECENT_FIELDS } from '
 import { isFetchDue } from './lib/schedule.mjs';
 import { RIVALS, leaguesToFollow, pickRivals, trimStandings, trimManager } from './lib/rivals.mjs';
 import { seasonLabel, seasonFileName, isSeasonComplete, seasonPhase, buildArchive } from '../js/model/season.js';
-import { buildModel } from '../js/model/xp.js';
+import { buildModel, projectAll } from '../js/model/xp.js';
+import { updatePredictions } from './lib/predictions.mjs';
 import { WEIGHTS } from '../config/weights.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -172,6 +173,19 @@ async function main() {
     }
   }
 
+  // Save this gameweek's predictions (until its deadline) to check them afterwards.
+  let hasPredictions = false;
+  try {
+    const lastSeason = await readJson(path.join(DATA, 'last-season.json'), null);
+    const model = buildModel({ bootstrap, fixtures, recent, lastSeason }, WEIGHTS);
+    const proj = next ? projectAll(model, bootstrap.players, next.id, next.id) : new Map();
+    const old = await readJson(path.join(DATA, 'predictions.json'), null);
+    const rec = updatePredictions(old, { season, gw: next?.id, deadline: next?.deadline_time, proj });
+    if (Object.keys(rec.gws).length) { await save('predictions.json', rec); hasPredictions = true; }
+  } catch (err) {
+    console.log(`Predictions not saved: ${err.message}`); // not essential
+  }
+
   const meta = {
     updatedAt: new Date().toISOString(),
     teamId: teamId ? Number(teamId) : null,
@@ -179,6 +193,7 @@ async function main() {
     phase,
     teamStatus,
     hasLastSeason: await exists(path.join(DATA, 'last-season.json')) || isSeasonComplete(bootstrap.events),
+    hasPredictions,
     currentEvent: current?.id ?? null,
     nextEvent: next?.id ?? null,
     nextDeadline: next?.deadline_time ?? null,

@@ -13,6 +13,7 @@ import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
 import { buildIcs } from '../ics.js';
+import { predictionReport, actualPoints } from '../model/report.js';
 import { suspensionRisk } from '../model/discipline.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
@@ -212,6 +213,33 @@ function ratingCard(ctx, my) {
   </section>`;
 }
 
+// How close were last gameweek's predictions? Only once a predicted gameweek has finished.
+function reportCard(ctx) {
+  const pr = ctx.predictions;
+  if (!pr || pr.season !== ctx.season || !ctx.recent) return '';
+  const finished = new Set(ctx.bootstrap.events.filter((e) => e.finished).map((e) => e.id));
+  const gw = Object.keys(pr.gws).map(Number).filter((g) => finished.has(g) && ctx.recent.gameweeks.includes(g)).pop();
+  if (!gw) return '';
+  const picks = ctx.team?.picks_event === gw ? ctx.team.picks : null;
+  const r = predictionReport(pr.gws[gw], actualPoints(ctx.recent, gw), picks);
+  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  const cap = r.team?.captain;
+  return `<section class="card">
+    <h2>How did the GW${gw} predictions do?</h2>
+    <ul class="small">
+      ${r.team ? `<li><b>Your team:</b> predicted ${r.team.predicted.toFixed(0)}, scored <b>${r.team.actual}</b> (before any hits).
+        ${r.team.actual >= r.team.predicted ? 'Better than expected.' : 'Below what was expected; that happens in about half of weeks.'}</li>` : ''}
+      ${cap ? `<li><b>Your captain</b> ${name(cap.id)}: predicted ${cap.xp.toFixed(1)}, scored <b>${cap.points}</b> (×${cap.multiplier} = ${cap.points * cap.multiplier}).</li>` : ''}
+      <li><b>The site's top 10 picks</b> scored <b>${r.topAvgPts.toFixed(1)}</b> each on average (predicted ${r.topAvgXp.toFixed(1)}), against ${r.avgPlayed.toFixed(1)} for the average player who played. ${r.hits} of the 10 got 6 or more.</li>
+      <li><b>Average miss</b> across ${r.count} players: ${r.mae.toFixed(1)} points. Football is random, so single weeks always miss; what matters is being right on average.</li>
+    </ul>
+    <details><summary class="small">Top 10 predicted v actual</summary>
+      <table class="mini"><tbody>${r.top.map((t) => `<tr><td><button class="link plink" data-player="${t.id}">${name(t.id)}</button></td><td class="num">${t.xp.toFixed(1)}</td><td class="num"><b>${t.points}</b></td></tr>`).join('')}</tbody></table>
+    </details>
+    <p class="muted small">Predictions are saved just before each deadline, so this is a fair test: nothing is changed afterwards.</p>
+  </section>`;
+}
+
 function leaguesCard(ctx) {
   const leagues = ctx.rivals?.leagues || [];
   if (!leagues.length) return '';
@@ -382,9 +410,9 @@ function render(ctx) {
   shown = a;
   if (!a) return liveCard(ctx) + howCard(ctx);
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
-    return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+    return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
