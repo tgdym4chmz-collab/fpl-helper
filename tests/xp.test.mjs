@@ -72,7 +72,8 @@ test('availability follows the flags and news', () => {
 
 test('a nailed player against an average team gets about the right points', () => {
   const world = makeWorld();
-  const model = buildModel(world, WEIGHTS);
+  // This checks the arithmetic, so it uses a light small-sample pull (the real setting is tuned by the backtest).
+  const model = buildModel(world, { ...WEIGHTS, shrinkMinutes: 450 });
   const r = projectPlayer(model, world.bootstrap.players[0], 11, 11);
   const f = r.gws[11].fixtures[0];
   assert.equal(r.gws[11].fixtures.length, 1);

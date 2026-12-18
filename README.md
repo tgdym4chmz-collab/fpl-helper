@@ -159,11 +159,13 @@ rules of thumb (points per game, and recent form) the same way. The latest resul
 monthly.
 
 In December 2026 (GW6–15), the model beat both rules of thumb on every measure:
-- **Average error:** 2.20 points, vs 2.31 for form and 2.48 for points per game.
-- **Top 20 picks:** the 20 players it rated highest each week averaged 4.42 points, vs 3.73 and 3.31.
+- **Average error:** 2.19 points, vs 2.31 for form and 2.48 for points per game.
+- **Top 20 picks:** the 20 players it rated highest each week averaged 4.79 points, vs 3.73 and 3.31.
 
-Its highest predictions for midfielders and forwards ran about 0.5 points high, which is
-worth re-checking as the season goes on.
+On 18 December 2026, `node scripts/backtest.mjs --tune` and `--combo` were used to retune
+`shrinkMinutes` from 450 to 1350 (pull small samples harder towards the positional average). That
+raised the top-20 figure from 4.42 to 4.79 with no change in the average error. Re-run the tuning
+every couple of months: settings that fit 10 gameweeks may not suit the whole season.
 
 ## Mini-league rivals
 

@@ -16,6 +16,7 @@
 //   node scripts/backtest.mjs --from 6        start from GW6
 //   node scripts/backtest.mjs --json out.json also save the numbers
 //   node scripts/backtest.mjs --tune          also try other settings for the main weights
+//   node scripts/backtest.mjs --combo         try a few combinations of the most promising settings
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -225,6 +226,29 @@ async function main() {
   if (mdOut) {
     const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }).format(new Date());
     await writeFile(mdOut, `# Model accuracy\n\n_Generated ${when} by \`scripts/backtest.mjs\`. Re-run any time; the "Model accuracy" Action also updates this monthly._\n\n${text}\n`);
+  }
+
+  if (process.argv.includes('--combo')) {
+    console.log('\n## Combinations\n');
+    console.log('| Settings | Avg error | Correlation | Top 20 avg | 4.5+ predicted → actual |');
+    console.log('|---|---|---|---|---|');
+    const combos = [
+      {},
+      { shrinkMinutes: 900 },
+      { shrinkMinutes: 1350 },
+      { shrinkMinutes: 1350, recentFormWeight: 0.2 },
+      { shrinkMinutes: 1350, attackScale: 0.9 },
+      { shrinkMinutes: 1350, teamShrinkMatches: 12 },
+      { shrinkMinutes: 1350, attackScale: 0.9, teamShrinkMatches: 12 },
+      { shrinkMinutes: 1350, homeAdvantage: 1.2 },
+    ];
+    for (const c of combos) {
+      const r = await run({ ...WEIGHTS, ...c }, { ...ctx, picksByGw: new Map() });
+      const st = stats(r.model);
+      const top = r.top.model.reduce((a, b) => a + b, 0) / r.top.model.length;
+      const high = stats(Object.values(r.highByPos).flat());
+      console.log(`| ${Object.entries(c).map(([k, v]) => `${k}=${v}`).join(', ') || 'current'} | ${st.mae.toFixed(3)} | ${st.corr.toFixed(4)} | ${top.toFixed(2)} | ${high.n}: ${high.meanPred.toFixed(2)} → ${high.meanActual.toFixed(2)} |`);
+    }
   }
 
   if (process.argv.includes('--tune')) {

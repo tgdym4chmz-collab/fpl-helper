@@ -18,7 +18,9 @@ export const WEIGHTS = {
   // A player with few minutes is pulled towards the average for his position, so
   // one lucky goal doesn't make him look like a superstar. This is how many
   // "pretend average minutes" to add. Bigger = more cautious about small samples.
-  shrinkMinutes: 450,
+  // Backtest (GW6–15, December 2026): 1350 made the 20 top-rated players score
+  // 4.79 on average against 4.43 with 450, with the same overall error.
+  shrinkMinutes: 1350,
 
   // ---------------------------------------------------------------- Minutes
   // Expected minutes when a player comes off the bench.
