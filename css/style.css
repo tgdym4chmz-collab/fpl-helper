@@ -352,3 +352,12 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .form-grid label.check { flex-direction: row; align-items: center; gap: 6px; }
 .players-table td.num { white-space: nowrap; }
 .players-table { font-size: 0.85rem; }
+
+/* Team rating */
+.rating-row { display: flex; gap: 14px; align-items: center; }
+.rating-score { flex: none; width: 74px; height: 74px; border-radius: 50%; display: flex; align-items: baseline; justify-content: center; padding-top: 18px; box-sizing: border-box; border: 5px solid currentColor; }
+.rating-score b { font-size: 1.6rem; line-height: 1; }
+.rating-score span { font-size: 0.7rem; color: var(--muted); }
+.rating-score.ok { color: var(--ok); } .rating-score.warn { color: var(--warn); } .rating-score.bad { color: var(--bad); }
+.meter { height: 6px; background: rgba(127, 127, 127, 0.2); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ok); }

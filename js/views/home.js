@@ -11,6 +11,7 @@ import { chipProjection } from './chips.js';
 import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
+import { rateTeam } from '../model/rating.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
 import { squadForGw } from './lineup.js';
@@ -152,6 +153,38 @@ function chipsCard(a) {
   }).join('');
   return `<section class="card"><h2>Chips</h2><ul class="small">${lines}</ul>
     <p class="muted small">${tabLink('chips', 'Season chip map and reasons')}</p></section>`;
+}
+
+// Team rating: your squad against the best one the same money could buy. Worked out
+// once per set of projections and squad (it takes a moment), then reused.
+const ratingCache = new WeakMap();
+function ratingCard(ctx, my) {
+  const key = my.squad.map((p) => p.id).join(',') + '|' + my.bank;
+  let r = ratingCache.get(ctx.proj)?.[key];
+  if (!r) {
+    const gws = [];
+    for (let g = ctx.projFrom; g <= ctx.projTo; g++) gws.push(g);
+    r = rateTeam({ squad: my.squad, bank: my.bank, sellPrices: my.sellPrices, players: ctx.bootstrap.players, proj: ctx.proj, gws, rules: ctx.bootstrap.rules, W: ctx.W });
+    r.gws = gws;
+    ratingCache.set(ctx.proj, { ...(ratingCache.get(ctx.proj) || {}), [key]: r });
+  }
+  const band = r.score >= 95 ? ['ok', 'Excellent'] : r.score >= 90 ? ['ok', 'Good'] : r.score >= 85 ? ['warn', 'OK'] : ['bad', 'Needs work'];
+  const range = `GW${r.gws[0]}–${r.gws[r.gws.length - 1]}`;
+  return `<section class="card rating">
+    <h2>Team rating</h2>
+    <div class="rating-row">
+      <div class="rating-score ${band[0]}" aria-label="Rating ${r.score} out of 100"><b>${r.score}</b><span>/100</span></div>
+      <div class="small">
+        <b>${band[1]}.</b> Your squad is expected to score <b>${r.mine.toFixed(0)}</b> points over ${range} (best XI and captain each week).
+        The best squad money could buy for your ${price(r.budget)} would score about <b>${r.best.toFixed(0)}</b>.
+        <div class="meter" role="presentation"><span style="width:${r.score}%"></span></div>
+      </div>
+    </div>
+    ${r.upgrades.length ? `<h3>Weakest spots</h3>
+    <ul class="small">${r.upgrades.map((u) => `<li><b>${esc(u.out.web_name)}</b>: ${esc(u.in.web_name)} (${esc(ctx.teamsById.get(u.in.team)?.short_name)}, ${price(u.in.now_cost)}) is expected to score <b>${u.gain.toFixed(1)}</b> more over ${range}. You can afford that now.</li>`).join('')}</ul>
+    <p class="muted small">This is a check-up, not advice to make all of these: each transfer beyond your free ones costs 4 points. The steps above already weigh that up.</p>` : ''}
+    <p class="muted small">No squad scores 100 every week: injuries, form and fixtures keep changing. 95+ is excellent and 90+ is good. If it drops below about 85, look at the Chips tab: it may be a good time for a Wildcard.</p>
+  </section>`;
 }
 
 function leaguesCard(ctx) {
@@ -326,7 +359,7 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
