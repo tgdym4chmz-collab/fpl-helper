@@ -4,6 +4,26 @@
 
 import { esc, price } from '../format.js';
 import { simulateDraft } from '../model/draft.js';
+import { weeklyAdvice } from '../model/advice.js';
+import { chipProjection } from './chips.js';
+import { mySquad } from '../settings.js';
+
+/** The site's own plan (this week's transfers and the ones after), as draft moves. */
+function sitePlan(ctx) {
+  const my = mySquad(ctx);
+  const a = weeklyAdvice(ctx, ctx.W, {
+    squad: my.squad, ft: my.ft, bank: my.bank, sellPrices: my.sellPrices,
+    proj: chipProjection(ctx).proj, aheadWeeks: ctx.projTo - ctx.projFrom,
+  });
+  if (!a) return { moves: [], skipped: [] };
+  const moves = a.transfers.moves.map((m) => ({ gw: a.gw, out: m.out, in: m.in }));
+  const skipped = [];
+  for (const st of a.ahead) {
+    if (st.chip === 'freehit' || st.chip === 'wildcard' || st.rebuilt) { skipped.push(st.gw); continue; }
+    for (const m of st.moves) moves.push({ gw: st.gw, out: m.out, in: m.in });
+  }
+  return { moves, skipped };
+}
 
 const KEY = 'fpl-helper-draft';
 const ui = { gw: null };
@@ -68,7 +88,9 @@ export function draftCard(ctx, my) {
     <p class="small">${d.moves.length
       ? `Your plan is expected to score <b>${Math.abs(diff).toFixed(1)} points ${diff >= 0 ? 'more' : 'fewer'}</b> than making no transfers${sim.hitsTotal ? `, after ${sim.hitsTotal} points of hits` : ''}.
          ${d.moves.length ? '<button class="link" data-act="draft-clear">Clear plan</button>' : ''}`
-      : 'Add a transfer above to start. Tip: try the suggestion from the top of this tab against your own idea.'}</p>
+      : 'Add a transfer above to start, or start from the site\'s plan and change it.'}
+      <button class="link" data-act="draft-site">${d.moves.length ? 'Replace with' : 'Start from'} the site's plan</button></p>
+    ${d.note ? `<p class="muted small">${esc(d.note)}</p>` : ''}
     <p class="muted small">Selling prices for players you buy in the plan are taken as today's price. Chips aren't included. "xP" includes the captain's double points.</p>
   </section>`;
 }
@@ -85,14 +107,21 @@ export function bindDraft(root, ctx, rerender) {
     if (inP.position !== ctx.playersById.get(out)?.position) { alert('The player you buy must play in the same position as the one you sell.'); return; }
     const d = load(ctx);
     d.moves.push({ gw: ui.gw, out, in: inP.id });
+    d.note = '';
     save(d);
     rerender();
   });
   root.querySelectorAll('[data-draft-remove]').forEach((b) => b.addEventListener('click', () => {
     const d = load(ctx);
     d.moves.splice(Number(b.dataset.draftRemove), 1);
+    d.note = '';
     save(d);
     rerender();
   }));
+  root.querySelector('[data-act="draft-site"]')?.addEventListener('click', () => {
+    const { moves, skipped } = sitePlan(ctx);
+    save({ season: ctx.season, moves, note: skipped.length ? `The site's plan uses a chip in GW${skipped.join(', GW')}; the planner doesn't do chips, so ${skipped.length === 1 ? 'that week is' : 'those weeks are'} left as a roll.` : '' });
+    rerender();
+  });
   root.querySelector('[data-act="draft-clear"]')?.addEventListener('click', () => { save({ season: ctx.season, moves: [] }); rerender(); });
 }
