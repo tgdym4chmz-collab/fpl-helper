@@ -29,7 +29,7 @@ export function compareCard(ctx, defaults = []) {
     return f.map((m) => { const n = ctx.teamsById.get(m.opponent)?.short_name || '?'; return m.home ? n.toUpperCase() : n.toLowerCase(); }).join('+') || '–';
   };
   const table = players.length ? `<div class="grid-wrap"><table class="mini wide compare">
-      <thead><tr><th></th>${players.map((p, i) => `<th>${esc(p.web_name)} <button class="link small" data-cmp-remove="${i}" aria-label="Remove ${esc(p.web_name)}">✕</button><br><span class="muted small">${esc(ctx.teamsById.get(p.team)?.short_name)} ${p.position}</span></th>`).join('')}</tr></thead>
+      <thead><tr><th></th>${players.map((p, i) => `<th><button class="link plink" data-player="${p.id}">${esc(p.web_name)}</button> <button class="link small" data-cmp-remove="${i}" aria-label="Remove ${esc(p.web_name)}">✕</button><br><span class="muted small">${esc(ctx.teamsById.get(p.team)?.short_name)} ${p.position}</span></th>`).join('')}</tr></thead>
       <tbody>
         ${row('Price', players.map((p) => p.now_cost), (v) => price(v), false)}
         ${row(`xP GW${gws[0]}–${gws[gws.length - 1]}`, players.map((p) => gws.reduce((a, g) => a + xp(p, g), 0)), (v) => `<b>${v.toFixed(1)}</b>`)}

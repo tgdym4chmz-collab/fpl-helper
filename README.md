@@ -20,6 +20,8 @@ using a team ID.
 | Chips | A season-long plan for every chip you have left, a season chip map, strategy notes and a suggested Free Hit team | ✅ Built |
 | Rivals | Your mini-leagues: **gameweek awards** (manager of the week, best captain, captain fail, bench points, biggest hit, wooden spoon), gaps, rivals' captains and chips left, **head to head** against any rival, players they own that you don't, your differentials, projected points | ✅ Built |
 
+**Player profiles**: tap any player's name (or their shirt on the pitch) to see their last 6 scores as a bar chart, minutes, xG, xA, defensive contributions and bonus each week, the next 6 fixtures with predicted points, season stats, news, set pieces, bookings and price trend.
+
 The header always shows the time left until the next deadline and when the data was last updated.
 The **Home** tab is the place to start each week. The other tabs have the details and reasons.
 When you come back after the data has been updated, Home starts with **Since your last visit**: new injury news and price changes for your players, and whether the suggested transfers or captain have changed. This is remembered in your browser only.

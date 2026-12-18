@@ -61,7 +61,7 @@ function playerCard(ctx, pick, fromGw) {
       <div class="player-top">
         <div class="player-name">
           <span class="pos pos-${p.position}">${p.position}</span>
-          <strong>${esc(p.web_name)}</strong> ${role}
+          <button class="link plink" data-player="${p.id}"><strong>${esc(p.web_name)}</strong></button> ${role}
           <span class="muted">${esc(team?.short_name)}</span>
           ${statusBadge(p)}
         </div>

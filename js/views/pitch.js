@@ -38,7 +38,7 @@ function token(ctx, item, gw, opts) {
   const markHtml = mark ? `<span class="pt-mark ${mark.type}">${esc(mark.label)}</span>` : '';
   const chance = flagged ? `<span class="pt-chance">${p.chance_of_playing_next_round ?? 0}%</span>` : '';
   const xp = item.id === opts.captainId ? item.xp * 2 : item.xp;
-  return `<div class="pt ${flagged ? 'flagged' : ''} ${mark ? `is-${mark.type}` : ''}" title="${esc(p.web_name)}${mark?.title ? ` — ${esc(mark.title)}` : ''}${flagged && p.news ? ` — ${esc(p.news)}` : ''}">
+  return `<div class="pt ${flagged ? 'flagged' : ''} ${mark ? `is-${mark.type}` : ''}" title="${esc(p.web_name)}${mark?.title ? ` — ${esc(mark.title)}` : ''}${flagged && p.news ? ` — ${esc(p.news)}` : ''}" data-player="${p.id}" role="button" tabindex="0" aria-label="${esc(p.web_name)}: player details">
       <div class="pt-shirt">${shirt(p.position, mark?.type === 'out')}${role}${chance}</div>
       <div class="pt-name">${esc(p.web_name)}</div>
       <div class="pt-sub">${esc(nextFixtureText(ctx, p.id, gw))} · ${xp.toFixed(1)}</div>

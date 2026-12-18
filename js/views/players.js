@@ -77,7 +77,7 @@ function render(ctx) {
     const ban = suspensionText(r.p, ctx.played?.get(r.p.team) ?? 0);
     const flag = r.p.status !== 'a' ? ` <span class="badge warn" title="${esc(r.p.news)}">${r.p.chance_of_playing_next_round ?? 0}%</span>` : '';
     return `<tr class="${r.mine ? 'mine' : ''}">
-      <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <b>${esc(r.p.web_name)}</b>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}${ban ? ` <span title="${esc(ban)}" aria-label="${esc(ban)}">🟨</span>` : ''}
+      <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <button class="link plink" data-player="${r.p.id}"><b>${esc(r.p.web_name)}</b></button>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}${ban ? ` <span title="${esc(ban)}" aria-label="${esc(ban)}">🟨</span>` : ''}
         <div class="muted small">${esc(r.team?.short_name)}${sp ? ` · 🎯 ${esc(sp)}` : ''}</div></td>
       ${cols.slice(1).map((k) => `<td class="num">${k === 'price' ? price(r.p.now_cost) + arrow : COLS[k].show(r)}</td>`).join('')}
     </tr>`;

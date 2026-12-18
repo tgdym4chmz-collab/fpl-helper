@@ -15,6 +15,7 @@ import { buildModel, projectAll } from './model/xp.js';
 import { loadOverrides, applyOverrides } from './overrides.js';
 import { seasonLabel, seasonPhase, teamState } from './model/season.js';
 import { matchesPlayed } from './model/discipline.js';
+import { openProfile } from './views/profile.js';
 import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
 const PROJECTION_GWS = 6; // how many gameweeks ahead to project
@@ -104,6 +105,15 @@ async function start() {
   updateHeader();
   setInterval(updateHeader, 30 * 1000);
   window.addEventListener('hashchange', render);
+  // Tap any player's name (or shirt) to see their profile.
+  const show = (e) => {
+    const el = e.target.closest('[data-player]');
+    if (!el || e.target.closest('[data-player] button:not([data-player])')) return;
+    e.preventDefault();
+    openProfile(ctx, Number(el.dataset.player));
+  };
+  document.getElementById('view').addEventListener('click', show);
+  document.getElementById('view').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-player]')) show(e); });
   render();
 }
 
