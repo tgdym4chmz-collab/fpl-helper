@@ -16,6 +16,7 @@ import { loadOverrides, applyOverrides } from './overrides.js';
 import { seasonLabel, seasonPhase, teamState } from './model/season.js';
 import { matchesPlayed } from './model/discipline.js';
 import { openProfile } from './views/profile.js';
+import { mySquad, loadSettings, saveSettings } from './settings.js';
 import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
 const PROJECTION_GWS = 6; // how many gameweeks ahead to project
@@ -57,7 +58,50 @@ function special(tab) {
   return teamNotice(ctx);
 }
 
+// A line under the tabs saying which transfers (entered on this device) the site is
+// using, so it's always clear the advice is for your new squad.
+function renderSquadNote() {
+  const el = document.getElementById('squad-note');
+  let my = null;
+  try { if (ctx.nextEvent && teamState(ctx.meta, ctx.team) === 'ok') my = mySquad(ctx); } catch { /* no squad */ }
+  if (!my || !my.made.length) { el.hidden = true; return; }
+  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  el.hidden = false;
+  el.innerHTML = `✅ Using your squad with the GW${my.gw} transfer${my.made.length > 1 ? 's' : ''} you entered: ${my.made.map((m) => `${name(m.out)} → <b>${name(m.in)}</b>`).join(', ')}.
+    <span class="muted">Saved on this device only.</span>
+    Not right? <a href="#transfers" data-note="fix">Change them</a> · <button class="link" data-note="undo">Undo</button> · <button class="link" data-note="copy">Copy to another device</button>`;
+  el.querySelector('[data-note="fix"]').onclick = (e) => {
+    e.preventDefault();
+    if (location.hash !== '#transfers') location.hash = 'transfers'; else render();
+    setTimeout(() => document.getElementById('made-transfers')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
+  el.querySelector('[data-note="undo"]').onclick = () => {
+    if (!confirm('Forget the transfers you entered? The site will go back to your squad as FPL last showed it.')) return;
+    const s = loadSettings(ctx.nextEvent.id); s.made = []; saveSettings(s); render();
+  };
+  el.querySelector('[data-note="copy"]').onclick = async () => {
+    const link = `${location.origin}${location.pathname}#import=${encodeURIComponent(btoa(JSON.stringify(loadSettings(ctx.nextEvent.id))))}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'FPL Helper settings', url: link });
+      else { await navigator.clipboard.writeText(link); alert('Link copied. Open it on your other device (e.g. send it to yourself).'); }
+    } catch { prompt('Copy this link and open it on your other device:', link); }
+  };
+}
+
+// Opening a link made by "Copy to another device" brings those settings here.
+function importFromLink() {
+  const m = location.hash.match(/^#import=(.+)$/);
+  if (!m) return;
+  try {
+    const s = JSON.parse(atob(decodeURIComponent(m[1])));
+    if (s.gw !== ctx.nextEvent?.id) alert(`That link was for GW${s.gw}, but the next deadline is GW${ctx.nextEvent?.id}, so it wasn't used.`);
+    else if (confirm(`Use the ${s.made?.length || 0} transfer(s) and corrections from that link on this device?`)) saveSettings(s);
+  } catch { alert("That link didn't work. Try copying it again."); }
+  history.replaceState(null, '', `${location.pathname}#home`);
+}
+
 function render() {
+  renderSquadNote();
   const tab = (location.hash || '#home').slice(1);
   const view = views[tab] || views.home;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
@@ -104,6 +148,7 @@ async function start() {
   }
   updateHeader();
   setInterval(updateHeader, 30 * 1000);
+  importFromLink();
   window.addEventListener('hashchange', render);
   // Tap any player's name (or shirt) to see their profile.
   const show = (e) => {

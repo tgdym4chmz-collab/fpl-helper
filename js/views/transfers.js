@@ -126,8 +126,8 @@ function myNumbers(ctx, my) {
       </div>
       <p class="muted small">Estimated free transfers: <b>${my.ftEst.ft}</b>. Worked out from your history: ${steps}.</p>
 
-      <h3>Transfers already made for GW${my.gw}</h3>
-      <p class="muted small">FPL only shows your new squad after the deadline. If you've already made transfers, add them here so all the tabs use your real squad.</p>
+      <h3 id="made-transfers">Transfers already made for GW${my.gw}</h3>
+      <p class="muted small">FPL only shows your new squad after the deadline. If you've already made transfers, add them here so all the tabs use your real squad. To fix a wrong one, remove it and add the right one.</p>
       ${madeList ? `<ul>${madeList}</ul>` : ''}
       <div class="form-grid">
         <label>Sold <select data-made="out">${squadOpts}</select></label>
