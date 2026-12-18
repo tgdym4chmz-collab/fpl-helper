@@ -6,6 +6,7 @@ import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
 import { marketTrend, TREND_TEXT } from '../model/market.js';
 import { newsCard, bindNews } from './news.js';
+import { suspensionText } from '../model/discipline.js';
 
 const FIXTURES_SHOWN = 5;
 
@@ -51,6 +52,8 @@ function playerCard(ctx, pick, fromGw) {
   const tr = marketTrend(p, ctx.bootstrap.total_players);
   const trend = tr.level ? `<div class="trend ${tr.level}">${tr.level.startsWith('up') ? '💹' : '📉'} ${esc(TREND_TEXT[tr.level])} (${tr.netText} net this week)</div>` : '';
   const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
+  const ban = suspensionText(p, ctx.played?.get(p.team) ?? 0);
+  const banLine = ban ? `<div class="news">🟨 ${esc(ban)}</div>` : '';
   const sp = setPieces(p);
   const setPiece = sp ? `<div class="setpiece small muted" title="Set-piece duties, as listed by FPL">🎯 ${esc(sp)}</div>` : '';
   return `
@@ -70,7 +73,7 @@ function playerCard(ctx, pick, fromGw) {
         </div>
       </div>
       <div class="fixtures-row" aria-label="Next fixtures">${fixtureChips(ctx, p.team, fromGw, FIXTURES_SHOWN)}</div>
-      ${setPiece}${news}${trend}
+      ${setPiece}${news}${banLine}${trend}
     </article>`;
 }
 

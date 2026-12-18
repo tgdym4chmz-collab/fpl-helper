@@ -12,6 +12,7 @@ import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
+import { suspensionRisk } from '../model/discipline.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
 import { squadForGw } from './lineup.js';
@@ -55,6 +56,18 @@ function captainFixture(ctx, a) {
   return `. ${fx.length > 1 ? 'Two matches this week' : `${f.home ? 'At home to' : 'Away at'} ${ctx.teamsById.get(f.opponent)?.name ?? '?'}`}`;
 }
 
+// Players (yours, or ones the site suggests buying) one booking away from a ban.
+function bookingNote(ctx, my, a) {
+  const ids = new Set([...my.squad.map((p) => p.id), ...a.transfers.moves.map((m) => m.in)]);
+  const near = [...ids].map((id) => ctx.playersById.get(id)).filter(Boolean)
+    .map((p) => ({ p, r: suspensionRisk(p, ctx.played?.get(p.team) ?? 0) }))
+    .filter(({ r }) => r && r.needed === 1);
+  if (!near.length) return '';
+  const names = near.map(({ p, r }) => `<b>${esc(p.web_name)}</b> (${r.matchesLeft} match${r.matchesLeft === 1 ? '' : 'es'} to go)`);
+  return `<li><b>🟨 Booking watch:</b> ${names.join(', ')} ${near.length === 1 ? 'is' : 'are'} one yellow card from a ${near[0].r.ban === 1 ? 'one-match' : `${near[0].r.ban}-match`} ban.
+    <div class="small muted">No need to sell: a ban only costs one match. But if they get booked, the site will show them as suspended and pick around them; keep a decent bench just in case.</div></li>`;
+}
+
 function stepsCard(ctx, my, a) {
   const deadline = ctx.nextEvent;
   const left = countdown(deadline.deadline_time);
@@ -83,6 +96,7 @@ function stepsCard(ctx, my, a) {
       ${transfers}
       <li><b>Captain:</b> ${esc(a.lineup.captain.name)} · <b>Vice:</b> ${esc(a.lineup.vice.name)}
         <div class="small muted">${esc(a.lineup.captain.name)} is expected to score ${a.lineup.captain.xp.toFixed(1)} (so ${(a.lineup.captain.xp * 2).toFixed(1)} as captain), against ${a.lineup.vice.xp.toFixed(1)} for ${esc(a.lineup.vice.name)}${captainFixture(ctx, a)}.${a.lineup.captain.xp - a.lineup.vice.xp < 0.5 ? ` It's a close call, so either is fine; check team news before the deadline.` : ''}</div></li>
+      ${bookingNote(ctx, my, a)}
       <li><b>Starting XI</b> (${a.lineup.formation}). <b>Bench order:</b> ${a.lineup.bench.map((p) => esc(p.name)).join(', ')}. ${tabLink('lineup', 'Details')}</li>
       <li><b>Chip:</b> ${chipNow ? `play your <b>${chipNow.label}</b>. ${tabLink('chips', 'Why')}` : 'none this week.'}</li>
       <li><b>A few hours before the deadline:</b> check this page again in case of injury news.</li>

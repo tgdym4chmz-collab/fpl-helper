@@ -14,6 +14,7 @@ import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 import { loadOverrides, applyOverrides } from './overrides.js';
 import { seasonLabel, seasonPhase, teamState } from './model/season.js';
+import { matchesPlayed } from './model/discipline.js';
 import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
 const PROJECTION_GWS = 6; // how many gameweeks ahead to project
@@ -92,6 +93,7 @@ async function start() {
     ctx.season = seasonLabel(ctx.bootstrap.events);
     ctx.phase = seasonPhase(ctx.bootstrap.events);
     ctx.originalPlayers = ctx.bootstrap.players;
+    ctx.played = matchesPlayed(ctx.fixtures || []);
     ctx.recompute = () => compute(ctx);
     compute(ctx);
   } catch (err) {

@@ -38,6 +38,7 @@ export function compareCard(ctx, defaults = []) {
         ${row('Chance of playing', players.map(chance), (v) => `${v}%`)}
         ${row('Starts when fit', players.map((p) => Math.round((ctx.proj.get(p.id)?.mins?.pStart ?? 0) * 100)), (v) => `${v}%`)}
         <tr><th>Set pieces</th>${players.map((p) => `<td class="small">${esc(setPieces(p) || '–')}</td>`).join('')}</tr>
+        ${row('Yellow cards', players.map((p) => p.yellow_cards ?? 0), (v) => v, false)}
         ${row('Form', players.map((p) => p.form ?? 0), (v) => v.toFixed(1))}
         ${row('Total points', players.map((p) => p.total_points ?? 0), (v) => v)}
         ${row('Owned by', players.map((p) => p.selected_by_percent ?? 0), (v) => `${v}%`, false)}

@@ -5,6 +5,7 @@ import { esc, price, setPieces } from '../format.js';
 import { marketTrend } from '../model/market.js';
 import { mySquad } from '../settings.js';
 import { teamState } from '../model/season.js';
+import { suspensionText } from '../model/discipline.js';
 
 const PAGE = 40;
 const state = { pos: 'ALL', maxPrice: '', search: '', weeks: 6, sort: 'xp', fitOnly: true, shown: PAGE };
@@ -57,9 +58,10 @@ function render(ctx) {
     const tr = marketTrend(r.p, ctx.bootstrap.total_players);
     const arrow = tr.level ? (tr.level.startsWith('up') ? ' <span class="up" title="Price may rise">▲</span>' : ' <span class="down" title="Price may fall">▼</span>') : '';
     const sp = setPieces(r.p);
+    const ban = suspensionText(r.p, ctx.played?.get(r.p.team) ?? 0);
     const flag = r.p.status !== 'a' ? ` <span class="badge warn" title="${esc(r.p.news)}">${r.p.chance_of_playing_next_round ?? 0}%</span>` : '';
     return `<tr class="${r.mine ? 'mine' : ''}">
-      <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <b>${esc(r.p.web_name)}</b>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}
+      <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <b>${esc(r.p.web_name)}</b>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}${ban ? ` <span title="${esc(ban)}" aria-label="${esc(ban)}">🟨</span>` : ''}
         <div class="muted small">${esc(r.team?.short_name)}${sp ? ` · 🎯 ${esc(sp)}` : ''}</div></td>
       <td class="num">${price(r.p.now_cost)}${arrow}</td>
       <td class="num">${r.next.toFixed(1)}</td>
