@@ -8,16 +8,28 @@ import { teamState } from '../model/season.js';
 import { suspensionText } from '../model/discipline.js';
 
 const PAGE = 40;
-const state = { pos: 'ALL', maxPrice: '', search: '', weeks: 6, sort: 'xp', fitOnly: true, shown: PAGE };
+const state = { view: 'points', pos: 'ALL', maxPrice: '', search: '', weeks: 6, sort: 'xp', fitOnly: true, shown: PAGE };
 
+const n = (v) => Number(v) || 0;
 const COLS = {
   name: { label: 'Player', val: (r) => r.p.web_name, text: true },
   price: { label: 'Price', val: (r) => r.p.now_cost },
-  next: { label: 'Next', val: (r) => r.next },
-  xp: { label: 'xP', val: (r) => r.xp },
-  value: { label: 'Value', val: (r) => r.value },
-  form: { label: 'Form', val: (r) => Number(r.p.form) || 0 },
-  own: { label: 'Own', val: (r) => Number(r.p.selected_by_percent) || 0 },
+  next: { label: 'Next', val: (r) => r.next, show: (r) => r.next.toFixed(1) },
+  xp: { label: 'xP', val: (r) => r.xp, show: (r) => `<b>${r.xp.toFixed(1)}</b>` },
+  value: { label: 'Value', val: (r) => r.value, show: (r) => r.value.toFixed(2) },
+  form: { label: 'Form', val: (r) => n(r.p.form), show: (r) => r.p.form ?? '–' },
+  own: { label: 'Own', val: (r) => n(r.p.selected_by_percent), show: (r) => `${r.p.selected_by_percent ?? 0}%` },
+  // Stats view
+  starts: { label: 'Starts', val: (r) => r.pStart, show: (r) => `${Math.round(r.pStart * 100)}%` },
+  mins: { label: 'Mins', val: (r) => r.minsPerStart, show: (r) => Math.round(r.minsPerStart) },
+  xg: { label: 'xG/90', val: (r) => n(r.p.expected_goals_per_90), show: (r) => n(r.p.expected_goals_per_90).toFixed(2) },
+  xa: { label: 'xA/90', val: (r) => n(r.p.expected_assists_per_90), show: (r) => n(r.p.expected_assists_per_90).toFixed(2) },
+  dc: { label: 'DC/90', val: (r) => n(r.p.defensive_contribution_per_90), show: (r) => n(r.p.defensive_contribution_per_90).toFixed(1) },
+  cards: { label: 'Yellows', val: (r) => n(r.p.yellow_cards), show: (r) => r.p.yellow_cards ?? 0 },
+};
+const VIEWS = {
+  points: ['name', 'price', 'next', 'xp', 'value', 'form', 'own'],
+  stats: ['name', 'starts', 'mins', 'xg', 'xa', 'dc', 'cards'],
 };
 
 /** Rows for the table, filtered and sorted. Exported for tests. */
@@ -31,13 +43,15 @@ export function playerRows(ctx, opts, mine = new Set()) {
     if (p.removed || p.can_select === false) continue;
     if (opts.pos !== 'ALL' && p.position !== opts.pos) continue;
     if (p.now_cost > max) continue;
+    if (opts.view === 'stats' && (p.minutes ?? 0) < 270) continue; // per-90 numbers mean little before then
     if (opts.fitOnly && p.status !== 'a' && (p.chance_of_playing_next_round ?? 0) < 75) continue;
     const team = ctx.teamsById.get(p.team);
     if (q && !`${p.web_name} ${p.first_name} ${p.second_name} ${team?.name} ${team?.short_name}`.toLowerCase().includes(q)) continue;
     const pr = ctx.proj.get(p.id);
     let xp = 0;
     for (let g = from; g <= to; g++) xp += pr?.gws[g]?.xp ?? 0;
-    rows.push({ p, team, xp, next: pr?.gws[from]?.xp ?? 0, value: xp / (p.now_cost / 10), mine: mine.has(p.id) });
+    rows.push({ p, team, xp, next: pr?.gws[from]?.xp ?? 0, value: xp / (p.now_cost / 10), mine: mine.has(p.id),
+      pStart: pr?.mins?.pStart ?? 0, minsPerStart: pr?.mins?.minsPerStart ?? 0 });
   }
   const col = COLS[opts.sort] || COLS.xp;
   rows.sort(col.text ? (a, b) => col.val(a).localeCompare(col.val(b)) : (a, b) => col.val(b) - col.val(a));
@@ -53,7 +67,9 @@ function render(ctx) {
   const from = ctx.projFrom;
   const weeksMax = ctx.projTo - from + 1;
   const to = Math.min(from + state.weeks - 1, ctx.projTo);
-  const head = Object.entries(COLS).map(([k, c]) => `<th class="${c.text ? '' : 'num'}"><button class="link sort ${state.sort === k ? 'on' : ''}" data-sort="${k}" aria-label="Sort by ${c.label}">${k === 'xp' ? `xP<span class="muted small"> GW${from}${to > from ? `–${to}` : ''}</span>` : c.label}${state.sort === k ? ' ▾' : ''}</button></th>`).join('');
+  const cols = VIEWS[state.view];
+  if (!cols.includes(state.sort)) state.sort = state.view === 'stats' ? 'starts' : 'xp';
+  const head = cols.map((k) => [k, COLS[k]]).map(([k, c]) => `<th class="${c.text ? '' : 'num'}"><button class="link sort ${state.sort === k ? 'on' : ''}" data-sort="${k}" aria-label="Sort by ${c.label}">${k === 'xp' ? `xP<span class="muted small"> GW${from}${to > from ? `–${to}` : ''}</span>` : c.label}${state.sort === k ? ' ▾' : ''}</button></th>`).join('');
   const body = rows.slice(0, state.shown).map((r) => {
     const tr = marketTrend(r.p, ctx.bootstrap.total_players);
     const arrow = tr.level ? (tr.level.startsWith('up') ? ' <span class="up" title="Price may rise">▲</span>' : ' <span class="down" title="Price may fall">▼</span>') : '';
@@ -63,19 +79,20 @@ function render(ctx) {
     return `<tr class="${r.mine ? 'mine' : ''}">
       <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <b>${esc(r.p.web_name)}</b>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}${ban ? ` <span title="${esc(ban)}" aria-label="${esc(ban)}">🟨</span>` : ''}
         <div class="muted small">${esc(r.team?.short_name)}${sp ? ` · 🎯 ${esc(sp)}` : ''}</div></td>
-      <td class="num">${price(r.p.now_cost)}${arrow}</td>
-      <td class="num">${r.next.toFixed(1)}</td>
-      <td class="num"><b>${r.xp.toFixed(1)}</b></td>
-      <td class="num">${r.value.toFixed(2)}</td>
-      <td class="num">${r.p.form ?? '–'}</td>
-      <td class="num">${r.p.selected_by_percent ?? 0}%</td>
+      ${cols.slice(1).map((k) => `<td class="num">${k === 'price' ? price(r.p.now_cost) + arrow : COLS[k].show(r)}</td>`).join('')}
     </tr>`;
   }).join('');
   return `<section class="card">
     <h2>Player predictions</h2>
     <p class="muted small">Expected points (xP) for every player from the site's points model, using fixtures, form, minutes and team news.
-      Tap a column heading to sort. "Next" is next gameweek only. "Value" is xP per £1m. "Own" is how many managers have them (low = a differential).</p>
+      Tap a column heading to sort. ${state.view === 'points'
+    ? '"Next" is next gameweek only. "Value" is xP per £1m. "Own" is how many managers have them (low = a differential).'
+    : '"Starts" is how likely they are to start when fit (watch for rotation over busy periods). "Mins" is minutes per start. Only players with 270+ minutes are shown. xG and xA are expected goals and assists per 90 minutes. "DC/90" is defensive contributions per 90: defenders get 2 points for 10 in a match, midfielders and forwards for 12.'}</p>
     <div class="form-grid">
+      <label>Show <select data-pf="view">
+        <option value="points" ${state.view === 'points' ? 'selected' : ''}>Predicted points</option>
+        <option value="stats" ${state.view === 'stats' ? 'selected' : ''}>Minutes and stats</option>
+      </select></label>
       <label>Position <select data-pf="pos">
         ${['ALL', 'GKP', 'DEF', 'MID', 'FWD'].map((p) => `<option value="${p}" ${state.pos === p ? 'selected' : ''}>${p === 'ALL' ? 'All' : p}</option>`).join('')}
       </select></label>
