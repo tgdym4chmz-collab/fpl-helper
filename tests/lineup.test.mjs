@@ -53,3 +53,21 @@ test('captain is the highest scorer, unless he might not play', () => {
   c = pickCaptains(pickLineup(squad({ 13: { pPlay: 0.5 } })).starters, 1.5);
   assert.equal(c.captain.id, 8);
 });
+
+import { swapLineup } from '../js/model/lineup.js';
+test('swapLineup checks the formation and works out the new total', () => {
+  const mk = (id, position, xp) => ({ id, position, xp });
+  const lineup = {
+    starters: [mk(1, 'GKP', 4), mk(2, 'DEF', 5), mk(3, 'DEF', 5), mk(4, 'DEF', 5), mk(5, 'DEF', 5), mk(6, 'MID', 5), mk(7, 'MID', 5), mk(8, 'MID', 5), mk(9, 'MID', 5), mk(10, 'FWD', 4), mk(11, 'FWD', 4)],
+    bench: [mk(12, 'GKP', 3), mk(13, 'MID', 4.5), mk(14, 'DEF', 3), mk(15, 'FWD', 3)],
+  };
+  const ok = swapLineup(lineup, 13, 11);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.formation, '4-5-1');
+  assert.equal(ok.total, 52.5);
+  assert.ok(ok.bench.some((p) => p.id === 11));
+  assert.match(swapLineup(lineup, 13, 10).ok ? '' : 'x', /^$/); // the other forward is fine too
+  const noFwd = swapLineup({ ...lineup, starters: lineup.starters.filter((p) => p.id !== 11).concat(mk(16, 'MID', 1)) }, 13, 10);
+  assert.match(noFwd.reason, /at least 1 forward/);
+  assert.match(swapLineup(lineup, 12, 2).reason, /goalkeeper/);
+});

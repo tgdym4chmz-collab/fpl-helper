@@ -59,3 +59,22 @@ export function pickCaptains(starters, riskAversion = 1.5) {
     .sort((a, b) => b.captainScore - a.captainScore || a.id - b.id);
   return { captain: scored[0], vice: scored[1], ranked: scored };
 }
+
+/**
+ * Your own change to a lineup: start `inId` (from the bench) instead of `outId`.
+ * @returns {{ ok: boolean, reason?: string, starters, bench, formation, total }}
+ */
+export function swapLineup(lineup, inId, outId) {
+  const inP = lineup.bench.find((p) => p.id === inId);
+  const outP = lineup.starters.find((p) => p.id === outId);
+  if (!inP || !outP) return { ok: false, reason: 'Pick one bench player and one starter.' };
+  if ((inP.position === 'GKP') !== (outP.position === 'GKP')) return { ok: false, reason: 'A goalkeeper can only swap with the other goalkeeper.' };
+  const starters = lineup.starters.map((p) => (p.id === outId ? inP : p));
+  const n = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+  for (const p of starters) n[p.position]++;
+  if (n.DEF < 3) return { ok: false, reason: 'FPL needs at least 3 defenders in your starting XI.' };
+  if (n.MID < 2) return { ok: false, reason: 'FPL needs at least 2 midfielders in your starting XI.' };
+  if (n.FWD < 1) return { ok: false, reason: 'FPL needs at least 1 forward in your starting XI.' };
+  const bench = lineup.bench.map((p) => (p.id === inId ? outP : p));
+  return { ok: true, starters, bench, formation: `${n.DEF}-${n.MID}-${n.FWD}`, total: starters.reduce((a, p) => a + p.xp, 0) };
+}

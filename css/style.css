@@ -382,3 +382,4 @@ dialog.profile .close { position: sticky; top: 0; float: right; font-size: 1.2re
 .bar.dnp { background: rgba(127, 127, 127, 0.4); }
 .bar-lab { color: var(--muted); }
 @media (prefers-color-scheme: dark) { .bar { background: #338ced; } }
+.ok-text { color: var(--ok); }
