@@ -149,6 +149,7 @@ async function start() {
   updateHeader();
   setInterval(updateHeader, 30 * 1000);
   importFromLink();
+  window.addEventListener('fpl:rerender', () => { const y = window.scrollY; render(); window.scrollTo(0, y); });
   window.addEventListener('hashchange', render);
   // Tap any player's name (or shirt) to see their profile.
   const show = (e) => {

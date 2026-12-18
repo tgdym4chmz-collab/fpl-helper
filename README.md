@@ -30,6 +30,7 @@ When you come back after the data has been updated, Home starts with **Since you
 **Which transfers is the site using?** Once you've told the site about transfers, a green line under the tabs lists them on every tab, with links to change or undo them. They're saved on that device only; *Copy to another device* makes a link that brings them to your phone or another browser.
 **Busy weeks: rotation watch**: when matches come less than 4 days apart (as over Christmas), Home lists your players who don't always start and might be rested.
 **Team news for your players**: Home lists FPL's latest news for your players and suggested buys, newest first, marked NEW if it's from the last 24 hours.
+**Price changes**: Home lists the players likely to rise or fall at the next overnight price change, from your squad, the suggested buys, your own transfer plan and your **★ watchlist** (add a player from their profile; the Players tab can show the watchlist only).
 **Booking watch**: players one yellow card from a ban are marked 🟨 (5 yellows by a club's 19th match = 1-match ban; 10 by the 32nd = 2 matches; 15 by the end = 3).
 Home also gives your squad a **team rating** out of 100: its expected points over the next 6 gameweeks compared with the best squad the same money could buy, plus your weakest spots (the biggest upgrade you could afford for each player).
 

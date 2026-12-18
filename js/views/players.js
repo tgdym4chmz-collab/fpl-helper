@@ -6,9 +6,10 @@ import { marketTrend } from '../model/market.js';
 import { mySquad } from '../settings.js';
 import { teamState } from '../model/season.js';
 import { suspensionText } from '../model/discipline.js';
+import { loadWatch } from '../watch.js';
 
 const PAGE = 40;
-const state = { view: 'points', pos: 'ALL', maxPrice: '', search: '', weeks: 6, sort: 'xp', fitOnly: true, shown: PAGE };
+const state = { watchOnly: false, view: 'points', pos: 'ALL', maxPrice: '', search: '', weeks: 6, sort: 'xp', fitOnly: true, shown: PAGE };
 
 const n = (v) => Number(v) || 0;
 const COLS = {
@@ -41,6 +42,7 @@ export function playerRows(ctx, opts, mine = new Set()) {
   const rows = [];
   for (const p of ctx.bootstrap.players) {
     if (p.removed || p.can_select === false) continue;
+    if (opts.watch && !opts.watch.has(p.id)) continue;
     if (opts.pos !== 'ALL' && p.position !== opts.pos) continue;
     if (p.now_cost > max) continue;
     if (opts.view === 'stats' && (p.minutes ?? 0) < 270) continue; // per-90 numbers mean little before then
@@ -63,7 +65,7 @@ function render(ctx) {
   if (teamState(ctx.meta, ctx.team) === 'ok') {
     try { mine = new Set(mySquad(ctx).squad.filter(Boolean).map((p) => p.id)); } catch { /* no squad yet */ }
   }
-  const rows = playerRows(ctx, state, mine);
+  const rows = playerRows(ctx, { ...state, watch: state.watchOnly ? loadWatch() : null }, mine);
   const from = ctx.projFrom;
   const weeksMax = ctx.projTo - from + 1;
   const to = Math.min(from + state.weeks - 1, ctx.projTo);
@@ -102,6 +104,7 @@ function render(ctx) {
       </select></label>
       <label>Search <input type="search" data-pf="search" value="${esc(state.search)}" placeholder="Name or team"></label>
       <label class="check"><input type="checkbox" data-pf="fitOnly" ${state.fitOnly ? 'checked' : ''}> Hide injured / doubtful</label>
+      <label class="check"><input type="checkbox" data-pf="watchOnly" ${state.watchOnly ? 'checked' : ''}> ★ Watchlist only</label>
     </div>
     <p class="small muted">${rows.length} players match.</p>
     <div class="grid-wrap"><table class="mini wide players-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>

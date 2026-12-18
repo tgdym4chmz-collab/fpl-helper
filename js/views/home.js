@@ -13,11 +13,12 @@ import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
 import { buildIcs } from '../ics.js';
+import { loadWatch } from '../watch.js';
 import { rotationRisks, busyGameweeks } from '../model/rotation.js';
 import { predictionReport, actualPoints } from '../model/report.js';
 import { suspensionRisk } from '../model/discipline.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
-import { marketTrend, nextPriceChange } from '../model/market.js';
+import { marketTrend, nextPriceChange, TREND_TEXT } from '../model/market.js';
 import { squadForGw } from './lineup.js';
 import { pickLineup, pickCaptains } from '../model/lineup.js';
 
@@ -282,6 +283,39 @@ function teamNewsCard(ctx, my, a) {
   </section>`;
 }
 
+// Likely price changes at the next overnight update, for the players you care about:
+// your squad, the suggested buys, players in your own transfer plan and your watchlist.
+function priceCard(ctx, my, a) {
+  const next = nextPriceChange(ctx.bootstrap.rules.price_change_deadlines);
+  const groups = new Map(); // id -> label
+  for (const p of my.squad) groups.set(p.id, 'yours');
+  for (const m of a?.transfers.moves || []) if (!groups.has(m.in)) groups.set(m.in, 'suggested buy');
+  try {
+    const d = JSON.parse(localStorage.getItem('fpl-helper-draft') || '{}');
+    for (const m of d.moves || []) if (!groups.has(m.in)) groups.set(m.in, 'in your plan');
+  } catch { /* no plan */ }
+  for (const id of loadWatch()) if (!groups.has(id)) groups.set(id, 'watchlist');
+  const total = ctx.bootstrap.total_players;
+  const rows = [...groups].map(([id, label]) => ({ p: ctx.playersById.get(id), label })).filter((r) => r.p)
+    .map((r) => ({ ...r, t: marketTrend(r.p, total) })).filter((r) => r.t.level)
+    .sort((x, y) => Math.abs(y.t.ratio) - Math.abs(x.t.ratio));
+  const watchCount = loadWatch().size;
+  const line = (r) => {
+    const up = r.t.level.startsWith('up');
+    const advice = r.label === 'yours'
+      ? (up ? 'Good news: your team value goes up.' : 'Only sell early if you were going to sell anyway.')
+      : (up ? 'If you\'re buying, doing it before the change saves £0.1m.' : 'If you\'re buying, waiting may save £0.1m.');
+    return `<li>${up ? '💹' : '📉'} <button class="link plink" data-player="${r.p.id}"><b>${esc(r.p.web_name)}</b></button>
+      <span class="muted">(${esc(r.label)}, ${price(r.p.now_cost)})</span>: ${esc(TREND_TEXT[r.t.level])} (${r.t.netText} net). <span class="muted">${advice}</span></li>`;
+  };
+  return `<section class="card">
+    <h2>Price changes${next ? ` <span class="muted small">next: ${esc(ukDateTime(next.toISOString()))}${countdown(next.toISOString()) ? `, in ${countdown(next.toISOString())}` : ''}</span>` : ''}</h2>
+    ${rows.length ? `<ul class="small">${rows.map(line).join('')}</ul>` : '<p class="small">None of your players, suggested buys or watchlist players look close to a price change.</p>'}
+    <p class="muted small">Covers your squad, suggested buys, players in your own transfer plan and your ★ watchlist${watchCount ? ` (${watchCount})` : ''}.
+      Add players to the watchlist from their profile (tap any name). FPL's exact price rule is secret, so this is a rough guide.</p>
+  </section>`;
+}
+
 function leaguesCard(ctx) {
   const leagues = ctx.rivals?.leagues || [];
   if (!leagues.length) return '';
@@ -454,7 +488,7 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamNewsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamNewsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + priceCard(ctx, my, a) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {

@@ -388,3 +388,4 @@ dialog.profile .close { position: sticky; top: 0; float: right; font-size: 1.2re
 .squad-note { max-width: 960px; margin: 8px auto 0; padding: 6px 12px; font-size: 0.82rem; background: rgba(0, 168, 107, 0.12); border-radius: 8px; }
 @media (max-width: 980px) { .squad-note { margin: 8px 8px 0; } }
 .news-list li { margin: 4px 0; } .news-list li.fresh { font-weight: 500; }
+.watch-btn { margin: 4px 0; font-size: 0.85rem; }

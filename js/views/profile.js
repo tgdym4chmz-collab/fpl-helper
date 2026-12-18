@@ -6,6 +6,7 @@ import { esc, price, setPieces, ukDateTime } from '../format.js';
 import { marketTrend, TREND_TEXT } from '../model/market.js';
 import { suspensionText } from '../model/discipline.js';
 import { nextFixtureText } from './pitch.js';
+import { loadWatch, toggleWatch } from '../watch.js';
 
 /** Last few gameweeks for a player from recent.json, as objects. */
 export function recentRows(recent, id) {
@@ -40,6 +41,7 @@ export function profileHtml(ctx, id) {
     <div class="profile-head">
       <span class="pos pos-${p.position}">${p.position}</span>
       <h2 id="profile-title">${esc(p.first_name)} ${esc(p.second_name)}</h2>
+      <button class="watch-btn" data-watch="${p.id}" aria-pressed="${loadWatch().has(p.id)}">${loadWatch().has(p.id) ? '★ On your watchlist' : '☆ Add to watchlist'}</button>
       <div class="muted">${esc(team?.name)} · ${price(p.now_cost)}${p.cost_change_start ? ` (${p.cost_change_start > 0 ? '+' : '−'}£${Math.abs(p.cost_change_start / 10).toFixed(1)}m this season)` : ''} · owned by ${p.selected_by_percent}%</div>
     </div>
     ${p.news ? `<p class="news">${esc(p.news)}${p.news_added ? ` <span class="muted small">(${esc(ukDateTime(p.news_added))})</span>` : ''}</p>` : ''}
@@ -75,7 +77,19 @@ export function openProfile(ctx, id) {
     dialog.className = 'profile';
     dialog.setAttribute('aria-labelledby', 'profile-title');
     document.body.append(dialog);
+    // If the watchlist changed, redraw the page behind so it shows.
+    dialog.addEventListener('close', () => {
+      if (dialog.dataset.changed) { delete dialog.dataset.changed; window.dispatchEvent(new Event('fpl:rerender')); }
+    });
     dialog.addEventListener('click', (e) => {
+      const w = e.target.closest('[data-watch]');
+      if (w) {
+        const on = toggleWatch(Number(w.dataset.watch));
+        w.textContent = on ? '★ On your watchlist' : '☆ Add to watchlist';
+        w.setAttribute('aria-pressed', String(on));
+        dialog.dataset.changed = '1';
+        return;
+      }
       if (e.target === dialog || e.target.closest('[data-act="close-profile"]')) dialog.close();
     });
   }
