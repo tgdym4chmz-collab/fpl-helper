@@ -1,6 +1,7 @@
 // The "Chips" tab: which chips you have left, and the best gameweek for each.
 
 import { esc, price, ukDateTime, countdown } from '../format.js';
+import { applySuggested } from '../model/advice.js';
 import { chipStatus, seasonChipPlan, CHIP_LABELS } from '../model/chips.js';
 import { projectAll } from '../model/xp.js';
 import { blankDoubleSummary, unscheduled } from '../model/fixtures.js';
@@ -117,6 +118,55 @@ function strategyNotes(ctx, left, plan, bd) {
     </section>`;
 }
 
+// "What if": play a chip in a week of your choosing and compare with the plan.
+const whatIf = { idx: 0, gw: null };
+
+function whatIfCard(ctx, left, plan, values, hold, holdAfter, gws) {
+  const chips = left.filter((c) => gws.some((g) => g >= c.start_event && g <= c.stop_event));
+  if (!chips.length) return '';
+  if (whatIf.idx >= chips.length) whatIf.idx = 0;
+  const chip = chips[whatIf.idx];
+  const weeks = gws.filter((g) => g >= chip.start_event && g <= chip.stop_event);
+  if (!weeks.includes(whatIf.gw)) whatIf.gw = weeks[0];
+  const gw = whatIf.gw;
+  const v = values[gw]?.[chip.name];
+  const mine = v?.value ?? 0;
+  const p = plan.find((x) => x.chip.name === chip.name && x.chip.start_event === chip.start_event);
+  const planVal = p?.gw ? p.value : (hold[chip.name] ?? 0);
+  const planText = p?.gw ? `the plan (GW${p.gw}, +${p.value.toFixed(1)})` : `holding it (likely worth ~${planVal.toFixed(0)} in a double or blank gameweek)`;
+  const diff = mine - planVal;
+  const clash = plan.find((x) => x.gw === gw && x !== p);
+  const short = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+
+  let detail = '';
+  if (v?.detail) {
+    if (chip.name === 'bboost') detail = `Bench that week: ${v.detail.bench.map((b) => `${short(b.id)} ${b.xp.toFixed(1)}`).join(', ')}.`;
+    else if (chip.name === '3xc') detail = `Captain that week: ${short(v.detail.captain.id)}, ${v.detail.captain.xp.toFixed(1)} expected.`;
+    else if (chip.name === 'freehit' && v.detail.team) detail = `A Free Hit team (${esc(v.detail.team.formation)}) for that week.`;
+  }
+  let verdict;
+  if (Math.abs(diff) < 0.5) verdict = '<p><b>About the same</b> as the plan. Either is fine.</p>';
+  else if (diff > 0) verdict = `<p class="ok-text"><b>${diff.toFixed(1)} points better</b> than ${planText}.</p>`;
+  else verdict = `<p class="warn-text"><b>${(-diff).toFixed(1)} points worse</b> than ${planText}.</p>`;
+
+  return `<section class="card">
+    <h2>What if I play a chip in a different week?</h2>
+    <div class="form-grid">
+      <label>Chip <select data-whatif="chip">${chips.map((c, i) => `<option value="${i}" ${i === whatIf.idx ? 'selected' : ''}>${esc(c.label)} (GW${c.start_event}–${c.stop_event})</option>`).join('')}</select></label>
+      <label>Gameweek <select data-whatif="gw">${weeks.map((g) => `<option value="${g}" ${g === gw ? 'selected' : ''}>GW${g}</option>`).join('')}</select></label>
+    </div>
+    <div class="stats-grid">
+      <div><span>${esc(chip.label)} in GW${gw}</span><b>+${mine.toFixed(1)}</b></div>
+      <div><span>${p?.gw ? `Plan: GW${p.gw}` : 'Plan: hold'}</span><b>+${planVal.toFixed(1)}</b></div>
+    </div>
+    ${verdict}
+    ${detail ? `<p class="small">${detail}</p>` : ''}
+    ${clash ? `<p class="risk small">The plan has ${esc(clash.chip.label)} in GW${gw}. Only one chip per gameweek, so that one would have to move.</p>` : ''}
+    ${gw > holdAfter ? '<p class="muted small">That far ahead the numbers are rough: they use your current squad and fixtures as they stand.</p>' : ''}
+    <p class="muted small">"+" = points the chip adds that week compared with not playing it.</p>
+  </section>`;
+}
+
 function render(ctx) {
   if (!ctx.team) return `<section class="card"><p>Add your team ID first (see the Squad tab).</p></section>`;
   const nextGw = ctx.nextEvent?.id ?? 39;
@@ -127,8 +177,13 @@ function render(ctx) {
   for (let gw = from; gw <= to; gw++) gws.push(gw);
 
   const my = mySquad(ctx);
+  // Start from the squad after this week's suggested transfers, as Home does.
+  const sell = new Map(my.sellPrices);
+  const after = ctx.nextEvent
+    ? applySuggested({ squad: my.squad, bank: my.bank, ft: my.ft, sellPrices: sell, players: ctx.bootstrap.players, proj, gw: nextGw, W: ctx.W, rules: { team_limit: ctx.bootstrap.rules.team_limit, maxFt: my.maxFt } })
+    : { squad: my.squad, bank: my.bank, moves: [] };
   const { values, hold, plan, holdAfter } = seasonChipPlan({
-    left, squad: my.squad, bank: my.bank, sellPrices: my.sellPrices, players: ctx.bootstrap.players,
+    left, squad: after.squad, bank: after.bank, sellPrices: sell, players: ctx.bootstrap.players,
     proj, from, W: ctx.W, rules: { team_limit: ctx.bootstrap.rules.team_limit },
   });
 
@@ -177,8 +232,10 @@ function render(ctx) {
       <h2>Chip plan</h2>
       ${urgent}
       ${plan.length ? planRows : '<p>You have no chips left this season.</p>'}
-      <p class="muted small">Already used: ${used}.${expired ? ` Expired: ${expired}.` : ''} Values use your current squad${my.made.length ? ', including the transfers you entered' : ''}. When you change your squad, the plan updates.</p>
+      <p class="muted small">Already used: ${used}.${expired ? ` Expired: ${expired}.` : ''} Values use your squad${my.made.length ? ' with the transfers you entered' : ''}${after.moves.length ? ` plus this week's suggested transfer${after.moves.length > 1 ? 's' : ''} (${after.moves.map((m) => `${esc(m.out.web_name)} → ${esc(m.in.web_name)}`).join(', ')})` : ''}, the same as on Home. When you change your squad, the plan updates.</p>
     </section>
+
+    ${whatIfCard(ctx, left, plan, values, hold, holdAfter, gws)}
 
     ${seasonTimeline(ctx, left, plan, values, gws, bd, holdAfter)}
     ${strategyNotes(ctx, left, plan, bd)}
@@ -205,4 +262,13 @@ function render(ctx) {
     </section>`;
 }
 
-export const chipsView = { render };
+function bind(root, ctx, rerender) {
+  root.querySelectorAll('[data-whatif]').forEach((el) => el.addEventListener('change', () => {
+    if (el.dataset.whatif === 'chip') { whatIf.idx = Number(el.value); whatIf.gw = null; } else whatIf.gw = Number(el.value);
+    const y = window.scrollY;
+    rerender();
+    window.scrollTo(0, y);
+  }));
+}
+
+export const chipsView = { render, bind };

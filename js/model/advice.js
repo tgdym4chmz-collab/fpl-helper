@@ -15,6 +15,23 @@ const gwPlay = (g) => (!g || !g.fixtures.length ? 0 : 1 - g.fixtures.reduce((a, 
  * @param {object} data  { bootstrap, fixtures, recent, team }
  * @param {object} W     weights
  */
+/**
+ * This week's suggested transfers and the squad after them. The chip plan and the
+ * weeks ahead start from this squad, on every tab, so they all agree.
+ * Note: updates sellPrices (adds the players bought).
+ */
+export function applySuggested({ squad, bank, ft, sellPrices, players, proj, gw, W, rules }) {
+  const gws = [];
+  for (let g = gw; g <= Math.min(gw + 5, 38); g++) gws.push(g);
+  const tr = suggestTransfers({ squad, bank, ft, sellPrices, players, proj, gws, W, rules });
+  const moves = tr.choice.result ? tr.choice.result.moves : [];
+  const outIds = new Set(moves.map((m) => m.out.id));
+  const out = squad.filter((p) => !outIds.has(p.id)).concat(moves.map((m) => m.in));
+  const newBank = bank + moves.reduce((a, m) => a + sellPrices.get(m.out.id) - m.in.now_cost, 0);
+  for (const m of moves) sellPrices.set(m.in.id, m.in.now_cost);
+  return { tr, moves, squad: out, bank: newBank };
+}
+
 export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, W, overrides = {}) {
   const next = bootstrap.events.find((e) => e.is_next);
   if (!next || !team?.picks?.length) return null; // no deadline, or no squad yet
@@ -23,8 +40,6 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
   const to = 38; // the chip plan looks at the whole rest of the season
   // The website passes in projections it has already worked out (faster).
   const proj = overrides.proj || projectAll(buildModel({ bootstrap, fixtures, recent, lastSeason }, W), bootstrap.players, gw, to);
-  const gws = [];
-  for (let g = gw; g <= Math.min(gw + 5, 38); g++) gws.push(g);
 
   const maxFt = 1 + (bootstrap.rules.max_extra_free_transfers ?? 4);
   // Estimates, unless the website passes in your corrections.
@@ -35,15 +50,8 @@ export function weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, 
   const squad = overrides.squad || team.picks.map((pk) => playersById.get(pk.element));
 
   // 1. Transfers
-  const tr = suggestTransfers({
-    squad, bank, ft, sellPrices, players: bootstrap.players, proj, gws, W,
-    rules: { team_limit: bootstrap.rules.team_limit, maxFt },
-  });
-  const moves = tr.choice.result ? tr.choice.result.moves : [];
-  const outIds = new Set(moves.map((m) => m.out.id));
-  const newSquad = squad.filter((p) => !outIds.has(p.id)).concat(moves.map((m) => m.in));
-  const newBank = bank + moves.reduce((a, m) => a + sellPrices.get(m.out.id) - m.in.now_cost, 0);
-  for (const m of moves) sellPrices.set(m.in.id, m.in.now_cost);
+  const after = applySuggested({ squad, bank, ft, sellPrices, players: bootstrap.players, proj, gw, W, rules: { team_limit: bootstrap.rules.team_limit, maxFt } });
+  const { tr, moves, squad: newSquad, bank: newBank } = after;
 
   // 2. Lineup and captain for the squad after those transfers
   const items = newSquad.map((p) => {
