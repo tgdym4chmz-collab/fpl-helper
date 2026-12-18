@@ -1,6 +1,6 @@
 // The "Squad" tab: your current 15 players, with prices, form, fixtures and news.
 
-import { price, ordinal, esc, ukDateTime, setPieces } from '../format.js';
+import { price, ordinal, esc, ukDateTime, timeAgo, setPieces } from '../format.js';
 import { teamFixtures } from '../model/fixtures.js';
 import { chipStatus } from '../model/chips.js';
 import { mySquad } from '../settings.js';
@@ -51,7 +51,7 @@ function playerCard(ctx, pick, fromGw) {
   const priceMove = p.cost_change_event ? `<span class="${p.cost_change_event > 0 ? 'up' : 'down'}">${p.cost_change_event > 0 ? '▲' : '▼'}</span>` : '';
   const tr = marketTrend(p, ctx.bootstrap.total_players);
   const trend = tr.level ? `<div class="trend ${tr.level}">${tr.level.startsWith('up') ? '💹' : '📉'} ${esc(TREND_TEXT[tr.level])} (${tr.netText} net this week)</div>` : '';
-  const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)})</span>` : ''}</div>` : '';
+  const news = p.news ? `<div class="news">${esc(p.news)}${p.news_added && !p.overridden ? ` <span class="muted">(${ukDateTime(p.news_added)}, ${timeAgo(p.news_added)})</span>${Date.now() - new Date(p.news_added) < 864e5 ? ' <span class="badge warn">NEW</span>' : ''}` : ''}</div>` : '';
   const ban = suspensionText(p, ctx.played?.get(p.team) ?? 0);
   const banLine = ban ? `<div class="news">🟨 ${esc(ban)}</div>` : '';
   const sp = setPieces(p);

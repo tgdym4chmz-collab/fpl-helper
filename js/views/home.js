@@ -262,6 +262,26 @@ function rotationCard(ctx, my) {
   </section>`;
 }
 
+// Latest team news for your players (and ones the site suggests buying), newest first.
+function teamNewsCard(ctx, my, a) {
+  const ids = new Set([...my.squad.map((p) => p.id), ...(a?.transfers.moves || []).map((m) => m.in)]);
+  const now = Date.now();
+  const items = (ctx.originalPlayers || ctx.bootstrap.players)
+    .filter((p) => ids.has(p.id) && p.news && p.news_added)
+    .sort((x, y) => new Date(y.news_added) - new Date(x.news_added));
+  if (!items.length) return '';
+  const fresh = (p) => now - new Date(p.news_added) < 24 * 3600e3;
+  const anyFresh = items.some(fresh);
+  return `<section class="card">
+    <h2>Team news for your players${anyFresh ? ' <span class="badge warn">new</span>' : ''}</h2>
+    <ul class="small news-list">${items.map((p) => `<li class="${fresh(p) ? 'fresh' : ''}">
+      ${fresh(p) ? '<span class="badge warn">NEW</span> ' : ''}<button class="link plink" data-player="${p.id}"><b>${esc(p.web_name)}</b></button>: ${esc(p.news)}
+      <span class="muted">· ${esc(timeAgo(p.news_added))}</span>${ids.has(p.id) && !my.squad.some((q) => q.id === p.id) ? ' <span class="muted">(suggested buy)</span>' : ''}</li>`).join('')}</ul>
+    <p class="muted small">From FPL, newest first; "NEW" = in the last 24 hours. FPL updates news after press conferences, usually 1–2 days before a deadline.
+      Heard something newer? Set it yourself on the ${tabLink('squad', 'Squad tab')} under "Your team news".</p>
+  </section>`;
+}
+
 function leaguesCard(ctx) {
   const leagues = ctx.rivals?.leagues || [];
   if (!leagues.length) return '';
@@ -434,7 +454,7 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamNewsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
