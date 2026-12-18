@@ -10,6 +10,7 @@ import { isFetchDue } from '../../scripts/lib/schedule.mjs';
 import { chipProjection } from './chips.js';
 import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
+import { whatsNewCard } from './whatsnew.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
 import { squadForGw } from './lineup.js';
@@ -325,7 +326,7 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {

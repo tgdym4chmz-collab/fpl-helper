@@ -21,6 +21,7 @@ using a team ID.
 
 The header always shows the time left until the next deadline and when the data was last updated.
 The **Home** tab is the place to start each week. The other tabs have the details and reasons.
+When you come back after the data has been updated, Home starts with **Since your last visit**: new injury news and price changes for your players, and whether the suggested transfers or captain have changed. This is remembered in your browser only.
 
 ### Thinking ahead, not just week by week
 
