@@ -361,3 +361,9 @@ details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .rating-score.ok { color: var(--ok); } .rating-score.warn { color: var(--warn); } .rating-score.bad { color: var(--bad); }
 .meter { height: 6px; background: rgba(127, 127, 127, 0.2); border-radius: 3px; margin-top: 6px; overflow: hidden; }
 .meter span { display: block; height: 100%; background: var(--ok); }
+
+/* Mini-league awards */
+.award-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.award-list li { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 8px; background: rgba(127, 127, 127, 0.08); }
+.award-list li.me { background: rgba(0, 168, 107, 0.15); }
+.award-icon { font-size: 1.5rem; line-height: 1; }

@@ -4,13 +4,13 @@ import { esc } from '../format.js';
 import { analyseLeague, headToHead } from '../model/rivals.js';
 import { CHIP_LABELS } from '../model/chips.js';
 import { mySquad } from '../settings.js';
+import { leagueAwards } from '../model/awards.js';
 
 const state = { league: null, rival: null };
 const CHIP_SHORT = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
-
 function render(ctx) {
   const rv = ctx.rivals;
   if (!ctx.team) return `<section class="card"><p>Add your team ID first (see the Squad tab).</p></section>`;
@@ -84,6 +84,8 @@ function render(ctx) {
       <p class="muted small">Proj. = projected GW${gw} points, using each team as it was in GW${rv.gw} (rivals' transfers since then aren't included). C = their GW${rv.gw} captain. Green tags = chips they can still play now${chipWindowEnd ? ` (must be used by GW${chipWindowEnd})` : ''}: WC Wildcard, FH Free Hit, BB Bench Boost, TC Triple Captain.</p>
     </section>
 
+    ${awardsCard(ctx, league)}
+
     ${h2hCard(ctx, league, a, my)}
 
     <section class="card">
@@ -107,6 +109,25 @@ function render(ctx) {
       ${chipNotes ? `<p class="small"><b>Chips still to play${chipWindowEnd ? ` by GW${chipWindowEnd}` : ''}:</b> ${chipNotes}. Expect some to be used soon.</p>` : ''}
       <p class="muted small">Rivals' teams updated ${new Date(rv.updatedAt).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Their new transfers become public after each deadline.</p>
     </section>`;
+}
+
+function awardsCard(ctx, league) {
+  const rv = ctx.rivals;
+  const rec = ctx.recent;
+  const iPts = rec?.fields?.indexOf('points') ?? -1;
+  const points = (id) => {
+    if (iPts < 0) return 0;
+    return (rec.players[id] || []).filter((r) => r[0] === rv.gw).reduce((a, r) => a + r[iPts], 0);
+  };
+  const awards = leagueAwards(league, rv.managers, points, CHIP_LABELS);
+  if (!awards.length) return '';
+  const pname = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  return `<section class="card awards">
+    <h2>GW${rv.gw} awards: ${esc(league.name.trim())}</h2>
+    <ul class="award-list">${awards.map((x) => `<li class="${x.who?.me ? 'me' : ''}"><span class="award-icon" aria-hidden="true">${x.icon}</span>
+      <div><b>${esc(x.title)}</b><br><span class="small">${x.who ? `${esc(x.who.team)}${x.who.me ? ' (you!)' : ''}: ` : ''}${x.player ? `${pname(x.player)}, ` : ''}${esc(x.text)}</span></div></li>`).join('')}</ul>
+    <p class="muted small">Captain, bench and hit awards only cover the rivals whose teams the site downloads. Screenshot it for the group chat.</p>
+  </section>`;
 }
 
 function h2hCard(ctx, league, a, my) {

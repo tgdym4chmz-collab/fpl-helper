@@ -18,7 +18,7 @@ using a team ID.
 | Transfers | Who to sell and buy (1 or 2 moves), gains over 1, 3 and 6 gameweeks, points hits, roll or use, **price watch**, **compare players** side by side, **plan your own transfers** over the next 6 gameweeks (bank, free transfers, hits and points against doing nothing), and corrections to estimates | ✅ Built |
 | Players | **Player predictions** for every player: expected points for the next 1–6 gameweeks, value (points per £1m), form, ownership and price trend. A **Minutes and stats** view shows how likely each player is to start (rotation risk), minutes per start, xG, xA and defensive contributions per 90. Filter by position, price and name; tap a heading to sort | ✅ Built |
 | Chips | A season-long plan for every chip you have left, a season chip map, strategy notes and a suggested Free Hit team | ✅ Built |
-| Rivals | Your mini-leagues: gaps, rivals' captains and chips left, **head to head** against any rival, players they own that you don't, your differentials, projected points | ✅ Built |
+| Rivals | Your mini-leagues: **gameweek awards** (manager of the week, best captain, captain fail, bench points, biggest hit, wooden spoon), gaps, rivals' captains and chips left, **head to head** against any rival, players they own that you don't, your differentials, projected points | ✅ Built |
 
 The header always shows the time left until the next deadline and when the data was last updated.
 The **Home** tab is the place to start each week. The other tabs have the details and reasons.
