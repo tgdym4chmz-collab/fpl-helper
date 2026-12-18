@@ -12,6 +12,7 @@ import { renderPitch } from './pitch.js';
 import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
+import { buildIcs } from '../ics.js';
 import { suspensionRisk } from '../model/discipline.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
 import { marketTrend, nextPriceChange } from '../model/market.js';
@@ -146,15 +147,25 @@ function teamCard(ctx, my, a) {
   </section>`;
 }
 
-function aheadCard(a) {
+function aheadCard(ctx, a) {
   if (!a.ahead.length) return '';
-  const rows = a.ahead.map((st) => `<tr><td>GW${st.gw}</td><td>${esc(describeStep(st))}</td></tr>`).join('');
+  const dl = (gw) => ctx.bootstrap.events.find((e) => e.id === gw)?.deadline_time;
+  let prev = dl(a.gw);
+  const rows = a.ahead.map((st) => {
+    const d = dl(st.gw);
+    const days = d && prev ? (new Date(d) - new Date(prev)) / 864e5 : null;
+    prev = d;
+    const quick = days != null && days < 3.5 ? `<div class="small warn-text">Only ${days < 1 ? `${Math.round(days * 24)} hours` : `${Math.round(days)} day${Math.round(days) === 1 ? '' : 's'}`} after the last deadline</div>` : '';
+    return `<tr><td>GW${st.gw}<div class="muted small">${esc(ukDateTime(d))}</div>${quick}</td><td>${esc(describeStep(st))}</td></tr>`;
+  }).join('');
   return `<section class="card">
     <h2>The plan for the next few weeks</h2>
     <div class="grid-wrap"><table class="mini wide"><tbody>${rows}</tbody></table></div>
     <p class="muted small">Not just week by week: each week's transfers are chosen looking 6 weeks ahead, and the plan
       weighs making a move now against saving the transfer so you have 2 later. It's worked out again every time the data
       updates, so later weeks will change as injuries, form and prices change. Only this week's step is a firm recommendation.</p>
+    <p><button data-act="calendar">📅 Add all deadlines to my calendar</button>
+      <span class="muted small">Downloads a calendar file with every deadline left this season and a reminder 3 hours before each.</span></p>
   </section>`;
 }
 
@@ -373,10 +384,19 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
+  root.querySelector('[data-act="calendar"]')?.addEventListener('click', () => {
+    const ics = buildIcs(ctx.bootstrap.events, { siteUrl: location.origin + location.pathname, season: ctx.season });
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'fpl-deadlines.ics' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  });
   bindCharts(root);
   root.querySelectorAll('[data-team]').forEach((b) => b.addEventListener('click', () => {
     teamView = b.dataset.team;

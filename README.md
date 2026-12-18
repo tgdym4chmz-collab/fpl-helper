@@ -23,6 +23,7 @@ using a team ID.
 The header always shows the time left until the next deadline and when the data was last updated.
 The **Home** tab is the place to start each week. The other tabs have the details and reasons.
 When you come back after the data has been updated, Home starts with **Since your last visit**: new injury news and price changes for your players, and whether the suggested transfers or captain have changed. This is remembered in your browser only.
+**Deadlines in your calendar**: on Home, under the plan for the next few weeks, tap *Add all deadlines to my calendar* to download a calendar file with every deadline left this season and a reminder 3 hours before each. The plan also shows each deadline and warns when two are close together (as over Christmas).
 **Booking watch**: players one yellow card from a ban are marked 🟨 (5 yellows by a club's 19th match = 1-match ban; 10 by the 32nd = 2 matches; 15 by the end = 3).
 Home also gives your squad a **team rating** out of 100: its expected points over the next 6 gameweeks compared with the best squad the same money could buy, plus your weakest spots (the biggest upgrade you could afford for each player).
 
