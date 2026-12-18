@@ -28,6 +28,7 @@ When you come back after the data has been updated, Home starts with **Since you
 **Deadlines in your calendar**: on Home, under the plan for the next few weeks, tap *Add all deadlines to my calendar* to download a calendar file with every deadline left this season and a reminder 3 hours before each. The plan also shows each deadline and warns when two are close together (as over Christmas).
 **How did the predictions do?** Each data update saves the site's predictions for the next gameweek until its deadline (in `data/predictions.json`). Once that gameweek has finished, Home compares them with what happened: your team, your captain, the site's top 10 picks and the average miss.
 **Which transfers is the site using?** Once you've told the site about transfers, a green line under the tabs lists them on every tab, with links to change or undo them. They're saved on that device only; *Copy to another device* makes a link that brings them to your phone or another browser.
+**Busy weeks: rotation watch**: when matches come less than 4 days apart (as over Christmas), Home lists your players who don't always start and might be rested.
 **Booking watch**: players one yellow card from a ban are marked 🟨 (5 yellows by a club's 19th match = 1-match ban; 10 by the 32nd = 2 matches; 15 by the end = 3).
 Home also gives your squad a **team rating** out of 100: its expected points over the next 6 gameweeks compared with the best squad the same money could buy, plus your weakest spots (the biggest upgrade you could afford for each player).
 

@@ -13,6 +13,7 @@ import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
 import { buildIcs } from '../ics.js';
+import { rotationRisks, busyGameweeks } from '../model/rotation.js';
 import { predictionReport, actualPoints } from '../model/report.js';
 import { suspensionRisk } from '../model/discipline.js';
 import { lineChart, bindCharts, compactNumber } from './charts.js';
@@ -240,6 +241,27 @@ function reportCard(ctx) {
   </section>`;
 }
 
+// Busy periods: matches on short rest, and your players who might be rested.
+function rotationCard(ctx, my) {
+  const gws = [];
+  for (let g = ctx.projFrom; g <= Math.min(ctx.projFrom + 4, 38); g++) gws.push(g);
+  const busy = busyGameweeks(ctx.fixtures, gws);
+  if (!busy.length) return '';
+  const risks = rotationRisks({ squad: my.squad, fixtures: ctx.fixtures, proj: ctx.proj, gws });
+  const byPlayer = new Map();
+  for (const r of risks) { if (!byPlayer.has(r.id)) byPlayer.set(r.id, []); byPlayer.get(r.id).push(r); }
+  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  const opp = (r) => { const n = ctx.teamsById.get(r.opponent)?.short_name ?? '?'; return r.home ? n.toUpperCase() : n.toLowerCase(); };
+  const list = [...byPlayer].map(([id, rs]) => `<li><button class="link plink" data-player="${id}"><b>${name(id)}</b></button>
+    <span class="muted">(starts ${Math.round(rs[0].pStart * 100)}% when fit)</span>: ${rs.map((r) => `GW${r.gw} ${esc(opp(r))}, ${Math.floor(r.days)} days after the last match`).join('; ')}</li>`).join('');
+  return `<section class="card">
+    <h2>Busy weeks: rotation watch</h2>
+    <p class="small">GW${busy.join(', GW')} ${busy.length === 1 ? 'has' : 'have'} matches less than 4 days after the team's previous one. Managers rest players more then, so check team news close to those deadlines.</p>
+    ${list ? `<p class="small"><b>Your players most at risk</b> (they don't always start):</p><ul class="small">${list}</ul>` : '<p class="small">Your players all start nearly every match, so they\'re lower risk, but even regular starters can be rested.</p>'}
+    <p class="muted small">Only league matches are counted: cup games in between make rotation more likely. Keep a bench that can come in.</p>
+  </section>`;
+}
+
 function leaguesCard(ctx) {
   const leagues = ctx.rivals?.leagues || [];
   if (!leagues.length) return '';
@@ -412,7 +434,7 @@ function render(ctx) {
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
     return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {
