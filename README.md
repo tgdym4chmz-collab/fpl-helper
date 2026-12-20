@@ -31,6 +31,7 @@ When you come back after the data has been updated, Home starts with **Since you
 **Busy weeks: rotation watch**: when matches come less than 4 days apart (as over Christmas), Home lists your players who don't always start and might be rested.
 **Team news for your players**: Home lists FPL's latest news for your players and suggested buys, newest first, marked NEW if it's from the last 24 hours.
 **Price changes**: Home lists the players likely to rise or fall at the next overnight price change, from your squad, the suggested buys, your own transfer plan and your **★ watchlist** (add a player from their profile; the Players tab can show the watchlist only).
+**Gameweek so far / review**: during a gameweek, Home shows your points so far, which players have played, what the rest are expected to add (so a slow start isn't panic stations), and where you're on course to finish this week in your mini-leagues. Once it's finished, it becomes a review with **lessons**: how much was luck (players scoring above or below what was predicted before the deadline) and how much was decisions (your lineup and captain against the site's, bench points, whether transfers paid off). A **Recent weeks** table adds these up over time. Your picks each week are kept in `data/my-gws.json` for this.
 **Booking watch**: players one yellow card from a ban are marked 🟨 (5 yellows by a club's 19th match = 1-match ban; 10 by the 32nd = 2 matches; 15 by the end = 3).
 Home also gives your squad a **team rating** out of 100: its expected points over the next 6 gameweeks compared with the best squad the same money could buy, plus your weakest spots (the biggest upgrade you could afford for each player).
 
@@ -99,6 +100,7 @@ FPL public API ──► GitHub Action (every hour, only downloads when due) ─
    It downloads only when it's worth it:
    - every 6 hours normally
    - every hour in the 24 hours before a deadline
+   - every hour while matches are being played, so the live score stays fresh
    - just after a deadline
    - after the overnight price changes
 2. The script trims the data down and saves it in `data/`.

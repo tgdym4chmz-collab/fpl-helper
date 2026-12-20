@@ -13,6 +13,7 @@ import { newsCard } from './news.js';
 import { whatsNewCard } from './whatsnew.js';
 import { rateTeam } from '../model/rating.js';
 import { buildIcs } from '../ics.js';
+import { reviewCard, recentWeeksCard } from './review.js';
 import { loadWatch } from '../watch.js';
 import { rotationRisks, busyGameweeks } from '../model/rotation.js';
 import { predictionReport, actualPoints } from '../model/report.js';
@@ -37,7 +38,7 @@ export function nextRefresh(ctx, now = new Date()) {
     t.setUTCMinutes(17, 0, 0);
     t.setUTCHours(t.getUTCHours() + h);
     if (t <= now) continue;
-    if (isFetchDue({ now: t, lastUpdated: ctx.meta.updatedAt, deadlines, priceChangeTimes }).due) return t;
+    if (isFetchDue({ now: t, lastUpdated: ctx.meta.updatedAt, deadlines, priceChangeTimes, kickoffs: ctx.fixtures.map((f) => f.kickoff_time).filter(Boolean) }).due) return t;
   }
   return null;
 }
@@ -484,11 +485,11 @@ function render(ctx) {
     return `<section class="card"><h2>Something went wrong</h2><p>${esc(err.message)}</p></section>`;
   }
   shown = a;
-  if (!a) return liveCard(ctx) + howCard(ctx);
+  if (!a) return reviewCard(ctx) + howCard(ctx);
   if (new Date(ctx.nextEvent.deadline_time) <= new Date()) {
-    return deadlinePassedCard(ctx, my) + liveCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
+    return deadlinePassedCard(ctx, my) + reviewCard(ctx) + teamCard(ctx, my, { ...a, transfers: { ...a.transfers, moves: [] } }) + leaguesCard(ctx) + reportCard(ctx) + recentWeeksCard(ctx) + seasonCard(ctx) + howCard(ctx);
   }
-  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + liveCard(ctx) + stepsCard(ctx, my, a) + teamNewsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + priceCard(ctx, my, a) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + seasonCard(ctx) + howCard(ctx);
+  return whatsNewCard(ctx, my, a) + newsCard(ctx, { compact: true }) + reviewCard(ctx) + stepsCard(ctx, my, a) + teamNewsCard(ctx, my, a) + teamCard(ctx, my, a) + ratingCard(ctx, my) + rotationCard(ctx, my) + priceCard(ctx, my, a) + aheadCard(ctx, a) + chipsCard(a) + leaguesCard(ctx) + reportCard(ctx) + recentWeeksCard(ctx) + seasonCard(ctx) + howCard(ctx);
 }
 
 function bind(root, ctx, rerender) {

@@ -15,6 +15,7 @@ import { RIVALS, leaguesToFollow, pickRivals, trimStandings, trimManager } from 
 import { seasonLabel, seasonFileName, isSeasonComplete, seasonPhase, buildArchive } from '../js/model/season.js';
 import { buildModel, projectAll } from '../js/model/xp.js';
 import { updatePredictions } from './lib/predictions.mjs';
+import { updateMyGws } from './lib/mygws.mjs';
 import { WEIGHTS } from '../config/weights.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,6 +98,7 @@ async function main() {
       lastUpdated: meta.updatedAt,
       deadlines: bootstrap.events.map((e) => e.deadline_time),
       priceChangeTimes: bootstrap.rules.price_change_deadlines,
+      kickoffs: (await readJson(path.join(DATA, 'fixtures.json'), [])).map((f) => f.kickoff_time).filter(Boolean),
     });
     console.log(`Fetch due? ${decision.due} (${decision.reason})`);
     if (!decision.due) return;
@@ -173,6 +175,16 @@ async function main() {
     }
   }
 
+  // Keep a record of your picks each gameweek, for gameweek reviews.
+  let hasMyGws = false;
+  if (team?.picks?.length) {
+    const rec = updateMyGws(await readJson(path.join(DATA, 'my-gws.json'), null), { season, team });
+    await save('my-gws.json', rec);
+    hasMyGws = true;
+  } else {
+    await rm(path.join(DATA, 'my-gws.json'), { force: true });
+  }
+
   // Save this gameweek's predictions (until its deadline) to check them afterwards.
   let hasPredictions = false;
   try {
@@ -194,6 +206,7 @@ async function main() {
     teamStatus,
     hasLastSeason: await exists(path.join(DATA, 'last-season.json')) || isSeasonComplete(bootstrap.events),
     hasPredictions,
+    hasMyGws,
     currentEvent: current?.id ?? null,
     nextEvent: next?.id ?? null,
     nextDeadline: next?.deadline_time ?? null,

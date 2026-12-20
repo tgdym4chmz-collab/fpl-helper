@@ -33,3 +33,11 @@ test('fetches once after the overnight price changes', () => {
   });
   assert.deepEqual(r, { due: true, reason: 'prices have changed' });
 });
+
+test('hourly while matches are being played', () => {
+  const r = isFetchDue({ now: new Date('2026-12-20T15:00:00Z'), lastUpdated: '2026-12-20T13:50:00Z', deadlines: ['2026-12-19T11:00:00Z', '2026-12-26T11:00:00Z'], kickoffs: ['2026-12-20T14:00:00Z'] });
+  assert.equal(r.due, true);
+  assert.equal(r.reason, 'matches being played');
+  const quiet = isFetchDue({ now: new Date('2026-12-20T19:00:00Z'), lastUpdated: '2026-12-20T17:50:00Z', deadlines: ['2026-12-19T11:00:00Z', '2026-12-26T11:00:00Z'], kickoffs: ['2026-12-20T14:00:00Z'] });
+  assert.equal(quiet.due, false);
+});

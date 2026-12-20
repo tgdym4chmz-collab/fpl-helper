@@ -9,6 +9,8 @@ export const SCHEDULE = {
   nearDeadlineHours: 24,    // in the last 24 hours before a deadline...
   nearDeadlineEveryHours: 1, // ...refresh every hour
   afterDeadlineHours: 3,    // after a deadline, refresh so the new gameweek's picks appear
+  matchWindowHours: 2.5,    // from kick-off until about the end of a match (with bonus)...
+  matchEveryHours: 1,       // ...refresh every hour, so the live score is fresh
 };
 
 /**
@@ -17,9 +19,10 @@ export const SCHEDULE = {
  * @param {string|null} p.lastUpdated  ISO time of the last successful fetch
  * @param {string[]} p.deadlines       ISO deadline times of all gameweeks
  * @param {string[]} p.priceChangeTimes ISO times FPL changes prices
+ * @param {string[]} [p.kickoffs]      ISO kick-off times of matches
  * @returns {{due: boolean, reason: string}}
  */
-export function isFetchDue({ now, lastUpdated, deadlines = [], priceChangeTimes = [] }) {
+export function isFetchDue({ now, lastUpdated, deadlines = [], priceChangeTimes = [], kickoffs = [] }) {
   if (!lastUpdated) return { due: true, reason: 'no previous data' };
   const last = new Date(lastUpdated).getTime();
   const t = now.getTime();
@@ -34,6 +37,9 @@ export function isFetchDue({ now, lastUpdated, deadlines = [], priceChangeTimes 
   if (next && next - t <= SCHEDULE.nearDeadlineHours * HOUR && age >= SCHEDULE.nearDeadlineEveryHours * HOUR - slack) {
     return { due: true, reason: 'deadline within 24 hours' };
   }
+
+  const live = kickoffs.some((k) => { const s0 = new Date(k).getTime(); return s0 <= t && t - s0 <= SCHEDULE.matchWindowHours * HOUR; });
+  if (live && age >= SCHEDULE.matchEveryHours * HOUR - slack) return { due: true, reason: 'matches being played' };
 
   const prev = dl.filter((d) => d <= t).sort((a, b) => b - a)[0];
   if (prev && last < prev && t - prev <= SCHEDULE.afterDeadlineHours * HOUR) {
