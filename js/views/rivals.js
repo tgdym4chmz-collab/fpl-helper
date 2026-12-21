@@ -1,7 +1,7 @@
 // The "Rivals" tab: your mini-leagues, who's close, and what they own.
 
 import { esc } from '../format.js';
-import { analyseLeague, headToHead } from '../model/rivals.js';
+import { analyseLeague, headToHead, rivalMoves } from '../model/rivals.js';
 import { CHIP_LABELS } from '../model/chips.js';
 import { mySquad } from '../settings.js';
 import { leagueAwards } from '../model/awards.js';
@@ -86,6 +86,8 @@ function render(ctx) {
 
     ${awardsCard(ctx, league)}
 
+    ${movesCard(ctx, league)}
+
     ${h2hCard(ctx, league, a, my)}
 
     <section class="card">
@@ -109,6 +111,28 @@ function render(ctx) {
       ${chipNotes ? `<p class="small"><b>Chips still to play${chipWindowEnd ? ` by GW${chipWindowEnd}` : ''}:</b> ${chipNotes}. Expect some to be used soon.</p>` : ''}
       <p class="muted small">Rivals' teams updated ${new Date(rv.updatedAt).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Their new transfers become public after each deadline.</p>
     </section>`;
+}
+
+function movesCard(ctx, league) {
+  const rv = ctx.rivals;
+  const r = rivalMoves(league, rv.managers);
+  if (!r.rows.length) return '';
+  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
+  const mine = new Set((ctx.team?.picks || []).map((p) => p.element));
+  const own = (id) => (mine.has(id) ? ' <span class="badge ok" title="You have him">yours</span>' : '');
+  const list = (arr) => arr.map((x) => `<button class="link plink" data-player="${x.id}">${name(x.id)}</button>${own(x.id)} (${x.n})`).join(', ') || '–';
+  const rows = r.rows.map((x) => `<tr><td>${esc(x.team)}${x.chip ? ` <span class="chiptag">${esc(CHIP_LABELS[x.chip] || x.chip)}</span>` : ''}</td>
+    <td class="small">${x.out.length ? x.out.map(name).join(', ') : '<span class="muted">none</span>'}</td>
+    <td class="small">${x.in.length ? x.in.map((id) => name(id) + own(id)).join(', ') : '<span class="muted">none</span>'}${x.hits ? ` <span class="down">−${x.hits}</span>` : ''}</td></tr>`).join('');
+  return `<section class="card">
+    <h2>What your rivals changed for GW${rv.gw}</h2>
+    <p class="small"><b>Most bought:</b> ${list(r.bought)}</p>
+    <p class="small"><b>Most sold:</b> ${list(r.sold)}</p>
+    <details><summary class="small">Every rival's changes</summary>
+      <div class="grid-wrap"><table class="mini wide"><thead><tr><th>Team</th><th>Out</th><th>In</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </details>
+    <p class="muted small">Compared with their squad the gameweek before. A Free Hit squad is shown but not counted, as it goes back the week after. Rivals' new transfers only become public after each deadline.</p>
+  </section>`;
 }
 
 function awardsCard(ctx, league) {

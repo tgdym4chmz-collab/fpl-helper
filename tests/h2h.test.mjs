@@ -24,3 +24,19 @@ test('only the differences between the squads matter', () => {
   assert.ok(Math.abs(h.weeks[0].swing - 10) < 1e-9, `swing ${h.weeks[0].swing}`);
   assert.ok(Math.abs(h.total - 20) < 1e-9);
 });
+
+import { rivalMoves } from '../js/model/rivals.js';
+test('rivalMoves lists changes and leaves Free Hit squads out of the counts', () => {
+  const league = { entries: [{ entry: 1, team: 'A' }, { entry: 2, team: 'B' }, { entry: 3, team: 'Me', me: true }, { entry: 4, team: 'C' }] };
+  const pk = (ids) => ids.map((element) => ({ element }));
+  const managers = {
+    1: { picks: pk([1, 2, 10]), prev: [1, 2, 3] },
+    2: { picks: pk([1, 10, 11]), prev: [1, 3, 4], event_transfers_cost: 4 },
+    4: { picks: pk([20, 21, 22]), prev: [1, 2, 3], active_chip: 'freehit' },
+  };
+  const r = rivalMoves(league, managers);
+  assert.equal(r.rows.length, 3);
+  assert.deepEqual(r.bought[0], { id: 10, n: 2 });
+  assert.deepEqual(r.sold[0], { id: 3, n: 2 });
+  assert.ok(!r.bought.some((b) => b.id === 20));
+});

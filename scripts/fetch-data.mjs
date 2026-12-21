@@ -45,7 +45,7 @@ const save = (name, obj) => writeFile(path.join(DATA, name), JSON.stringify(obj)
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const exists = (file) => access(file).then(() => true, () => false);
 
-async function fetchRivals(team, config) {
+async function fetchRivals(team, config, old = null) {
   const leagues = [];
   const wanted = new Map();
   for (const l of leaguesToFollow(team.leagues, config.leagueIds || [])) {
@@ -76,6 +76,15 @@ async function fetchRivals(team, config) {
         getJson(`entry/${entry}/history/`),
       ]);
       managers[entry] = trimManager(picks, history);
+      // Their squad the gameweek before, to show what they changed. Reuse what we
+      // already saved where possible, so this rarely needs an extra download.
+      const gw = team.picks_event;
+      const ids = (m) => m?.picks?.map((p) => p.element);
+      let prev = null;
+      if (old?.gw === gw - 1 && old.managers?.[entry]) prev = ids(old.managers[entry]);
+      else if (old?.gw === gw && old.managers?.[entry]?.prev) prev = old.managers[entry].prev;
+      else if (gw > 1) prev = ids(await getJson(`entry/${entry}/event/${gw - 1}/picks/`).catch(() => null));
+      if (prev) managers[entry].prev = prev;
     } catch (err) {
       console.log(`  skipped ${entry}: ${err.message}`);
     }
@@ -168,7 +177,7 @@ async function main() {
     const ageHours = old ? (Date.now() - new Date(old.updatedAt)) / 3600e3 : Infinity;
     if (!old || old.gw !== team.picks_event || ageHours >= RIVALS.refreshHours || process.argv.includes('--rivals')) {
       try {
-        await save('rivals.json', await fetchRivals(team, config));
+        await save('rivals.json', await fetchRivals(team, config, old));
       } catch (err) {
         console.log(`Rivals not updated: ${err.message}`); // the rest of the data is still saved
       }

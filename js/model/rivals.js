@@ -124,3 +124,29 @@ export function headToHead({ myIds, rivalIds, playersById, proj, gws, W }) {
     total: weeks.reduce((a, w) => a + w.swing, 0),
   };
 }
+
+/**
+ * What each rival changed this gameweek: players in their squad now that weren't
+ * last gameweek, and the other way round. A Free Hit is shown as such (their squad
+ * goes back afterwards). Plus the most popular moves among them.
+ * @returns {{ rows: {entry, team, chip, in: number[], out: number[]}[], bought: {id, n}[], sold: {id, n}[] }}
+ */
+export function rivalMoves(league, managers) {
+  const rows = [];
+  const bought = new Map();
+  const sold = new Map();
+  for (const e of league.entries) {
+    const m = managers[e.entry];
+    if (e.me || !m?.picks?.length || !m.prev?.length) continue;
+    const now = new Set(m.picks.map((p) => p.element));
+    const before = new Set(m.prev);
+    const ins = [...now].filter((id) => !before.has(id));
+    const outs = [...before].filter((id) => !now.has(id));
+    rows.push({ entry: e.entry, team: e.team, chip: m.active_chip || null, in: ins, out: outs, hits: m.event_transfers_cost || 0 });
+    if (m.active_chip === 'freehit') continue; // temporary: don't count as real moves
+    for (const id of ins) bought.set(id, (bought.get(id) || 0) + 1);
+    for (const id of outs) sold.set(id, (sold.get(id) || 0) + 1);
+  }
+  const top = (mp) => [...mp].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n || a.id - b.id).slice(0, 5);
+  return { rows, bought: top(bought), sold: top(sold) };
+}
