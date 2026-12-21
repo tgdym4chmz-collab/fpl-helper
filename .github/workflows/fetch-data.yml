@@ -34,7 +34,7 @@ jobs:
       - name: Fetch data
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
-            node scripts/fetch-data.mjs
+            node scripts/fetch-data.mjs --rivals # a forced run refreshes everything
           else
             node scripts/fetch-data.mjs --if-due
           fi
