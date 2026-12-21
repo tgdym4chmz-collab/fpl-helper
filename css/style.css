@@ -395,3 +395,8 @@ dialog.profile .close { position: sticky; top: 0; float: right; font-size: 1.2re
 .lessons li { padding: 6px 8px; margin: 4px 0; border-radius: 6px; background: rgba(127, 127, 127, 0.08); }
 .lessons li.good { background: rgba(0, 168, 107, 0.12); }
 .lessons li.bad { background: rgba(230, 120, 0, 0.12); }
+
+/* "On this page" shortcuts on Home */
+.jump { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 4px; scrollbar-width: none; }
+.jump::-webkit-scrollbar { display: none; }
+.jump button { flex: none; background: var(--card); color: var(--text); border: 1px solid rgba(127, 127, 127, 0.3); border-radius: 16px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }

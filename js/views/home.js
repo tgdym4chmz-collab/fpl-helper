@@ -493,6 +493,26 @@ function render(ctx) {
 }
 
 function bind(root, ctx, rerender) {
+  // "On this page" shortcuts: one button per card, to jump down a long page on a phone.
+  const cards = [...root.querySelectorAll(':scope > section')].filter((sec) => sec.querySelector('h2'));
+  if (cards.length > 4) {
+    const short = (h) => {
+      const t = [...h.childNodes].filter((n) => n.nodeType === 3 || !n.classList?.contains('muted')).map((n) => n.textContent).join('').trim();
+      return t.replace(/^Before the (GW\d+) deadline$/, '$1 to-do').replace(/^Your team for .*/, 'Your team').replace(/^Team news for your players.*/, 'Team news').replace(/^Busy weeks: rotation watch$/, 'Rotation watch').replace(/^The plan for the next few weeks$/, 'Plan ahead').replace(/^How did the (GW\d+) predictions do\?$/, '$1 predictions').slice(0, 28);
+    };
+    const nav = document.createElement('nav');
+    nav.className = 'jump';
+    nav.setAttribute('aria-label', 'On this page');
+    cards.forEach((sec, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = short(sec.querySelector('h2'));
+      b.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      nav.append(b);
+      sec.style.scrollMarginTop = '8px';
+      if (i === 0) sec.before(nav);
+    });
+  }
   root.querySelector('[data-act="calendar"]')?.addEventListener('click', () => {
     const ics = buildIcs(ctx.bootstrap.events, { siteUrl: location.origin + location.pathname, season: ctx.season });
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
