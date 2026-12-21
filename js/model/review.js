@@ -15,7 +15,55 @@ import { pickLineup } from './lineup.js';
  * @param {{in, out}[]} a.transfers     transfers made for this gameweek
  * @param {number} a.hitCost            points spent on hits this gameweek
  */
-export function reviewGameweek({ picks, player, xpOf, ptsOf, stateOf, transfers = [], hitCost = 0 }) {
+/**
+ * FPL's automatic substitutions, as they stand: a starter whose matches are all
+ * finished with 0 minutes is replaced by the first bench player (in bench order) who
+ * has played, as long as the formation stays legal (a goalkeeper only for a
+ * goalkeeper). If the captain didn't play, the vice-captain gets the multiplier.
+ * Bench players whose match hasn't been played yet can't come on yet.
+ * @returns {{ picks, subs: {out, in}[] }}  picks with updated multipliers
+ */
+export function applyAutoSubs(picks, player, minsOf, stateOf) {
+  const out = picks.map((p) => ({ ...p }));
+  const subs = [];
+  const pos = (p) => player(p.element)?.position;
+  const count = () => {
+    const n = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+    for (const p of out) if (p.multiplier > 0) n[pos(p)]++;
+    return n;
+  };
+  const didNotPlay = (p) => stateOf(p.element) === 'played' && minsOf(p.element) === 0;
+  const bench = out.filter((p) => p.multiplier === 0).sort((a, b) => a.position - b.position);
+  for (const s of out.filter((p) => p.multiplier > 0 && didNotPlay(p))) {
+    for (const b of bench) {
+      if (b.used || b.multiplier > 0 || minsOf(b.element) === 0) continue;
+      if ((pos(s) === 'GKP') !== (pos(b) === 'GKP')) continue;
+      const n = count();
+      n[pos(s)]--; n[pos(b)]++;
+      if (pos(s) !== 'GKP' && (n.DEF < 3 || n.MID < 2 || n.FWD < 1)) continue;
+      b.multiplier = 1; b.used = true;
+      const wasCap = s.is_captain ? s.multiplier : 0;
+      s.multiplier = 0;
+      subs.push({ out: s.element, in: b.element });
+      if (wasCap) {
+        const vice = out.find((p) => p.is_vice_captain && p.multiplier > 0);
+        if (vice) vice.multiplier = wasCap;
+      }
+      break;
+    }
+  }
+  // Captain who didn't play and wasn't subbed: the vice takes over.
+  const cap = out.find((p) => p.is_captain);
+  if (cap && didNotPlay(cap) && cap.multiplier > 1) {
+    const vice = out.find((p) => p.is_vice_captain && p.multiplier > 0 && !didNotPlay(p));
+    if (vice) { vice.multiplier = cap.multiplier; cap.multiplier = 1; }
+  }
+  return { picks: out.map(({ used, ...p }) => p), subs };
+}
+
+export function reviewGameweek({ picks: original, player, xpOf, ptsOf, stateOf, minsOf = null, transfers = [], hitCost = 0 }) {
+  const auto = minsOf ? applyAutoSubs(original, player, minsOf, stateOf) : { picks: original, subs: [] };
+  const picks = auto.picks;
   const xi = picks.filter((p) => p.multiplier > 0);
   const bench = picks.filter((p) => p.multiplier === 0);
   const sum = (list, f) => list.reduce((a, p) => a + f(p), 0);
@@ -62,6 +110,8 @@ export function reviewGameweek({ picks, player, xpOf, ptsOf, stateOf, transfers 
     transfers: transfers.map((t) => ({ ...t, inPts: ptsOf(t.in), outPts: ptsOf(t.out) })),
     transferNet: sum(transfers, (t) => ptsOf(t.in) - ptsOf(t.out)) - hitCost,
     hitCost,
+    autoSubs: auto.subs,
+    picks,
   };
 }
 
@@ -111,5 +161,23 @@ export function gameweekLessons(r, name, { finished = true } = {}) {
     if (finished && Math.abs(d) >= 4) out.push({ tone: d > 0 ? 'good' : 'neutral', text: `Transfer ${name(t.out)} → ${name(t.in)}: ${name(t.in)} scored ${t.inPts}, ${name(t.out)} ${t.outPts} (${d > 0 ? '+' : ''}${d}). ${d > 0 ? 'Paid off this week.' : 'One week is too soon to judge: transfers are made for the next 6.'}` });
   }
   if (r.hitCost && finished) out.push({ tone: r.transferNet >= 0 ? 'good' : 'bad', text: `You took a −${r.hitCost} hit; this week the new players ${r.transferNet >= 0 ? 'covered it' : 'didn\'t cover it yet'}.` });
+  return out;
+}
+
+/**
+ * Bonus points before FPL confirms them: the top 3 in a match's bonus points
+ * system (BPS) get 3, 2 and 1. Players level share the higher number, and the next
+ * player down gets what's left (e.g. two level on top get 3 each, the next gets 1).
+ * @param {{id, bps}[]} players  everyone who played in the match
+ * @returns {Map<number, number>} id → provisional bonus
+ */
+export function provisionalBonus(players) {
+  const sorted = players.filter((p) => p.bps != null).slice().sort((a, b) => b.bps - a.bps);
+  const out = new Map();
+  for (const p of sorted) {
+    const ahead = sorted.filter((q) => q.bps > p.bps).length;
+    const b = [3, 2, 1][ahead] ?? 0;
+    if (b > 0) out.set(p.id, b);
+  }
   return out;
 }

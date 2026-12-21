@@ -38,3 +38,23 @@ test('my-gws keeps picks per gameweek and resets each season', () => {
   assert.deepEqual(r.gws[16].transfers, [{ in: 5, out: 9 }]);
   assert.deepEqual(updateMyGws(r, { season: '2027/28', team: null }).gws, {});
 });
+
+import { applyAutoSubs, provisionalBonus } from '../js/model/review.js';
+
+test('automatic substitutions keep a legal formation; vice takes over from a captain who did not play', () => {
+  // 3-5-2 with DEF 2 and captain 7 not playing; bench order: GK 12, MID 13 (no minutes), FWD 14, DEF 15
+  const mins = (id) => (id === 2 || id === 7 || id === 13 ? 0 : 90);
+  const p2 = picks.map((p) => ({ ...p, is_vice_captain: p.element === 8 }));
+  // make it 3 DEF: drop DEF 5 to the bench slot of 15 so DEF 2 can't be replaced by a MID
+  const pos3 = [...pos]; pos3[4] = 'MID'; pos3[14] = 'DEF';
+  const r = applyAutoSubs(p2, (id) => ({ position: pos3[id - 1] }), mins, () => 'played');
+  const m = Object.fromEntries(r.picks.map((p) => [p.element, p.multiplier]));
+  assert.deepEqual(r.subs, [{ out: 2, in: 15 }, { out: 7, in: 14 }]); // 13 didn't play; DEF needed for DEF 2
+  assert.equal(m[8], 2); // vice-captain doubled
+  assert.equal(m[2], 0); assert.equal(m[15], 1); assert.equal(m[14], 1);
+});
+
+test('provisional bonus: 3-2-1, ties share', () => {
+  assert.deepEqual([...provisionalBonus([{ id: 1, bps: 30 }, { id: 2, bps: 25 }, { id: 3, bps: 20 }, { id: 4, bps: 10 }])], [[1, 3], [2, 2], [3, 1]]);
+  assert.deepEqual([...provisionalBonus([{ id: 1, bps: 30 }, { id: 2, bps: 30 }, { id: 3, bps: 20 }, { id: 4, bps: 10 }])], [[1, 3], [2, 3], [3, 1]]);
+});

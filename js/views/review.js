@@ -2,7 +2,7 @@
 // "GW16 review" with lessons once it's finished, plus a look back at recent weeks.
 
 import { esc, timeAgo } from '../format.js';
-import { reviewGameweek, gameweekLessons } from '../model/review.js';
+import { reviewGameweek, gameweekLessons, applyAutoSubs, provisionalBonus } from '../model/review.js';
 
 /** Helpers for one gameweek: points so far and each player's match state. */
 export function gameweekFacts(ctx, gw) {
@@ -27,8 +27,25 @@ export function gameweekFacts(ctx, gw) {
     if (fx.some((f) => f.started && !f.finished)) return 'playing';
     return fx.some((f) => f.finished || f.started) ? 'playing' : 'to play';
   };
+  // Bonus not yet confirmed by FPL: work it out from each match's BPS so far.
+  const prov = new Map();
+  for (const f of ctx.fixtures.filter((x) => x.event === gw && x.started)) {
+    if ((games.get(f.team_h) || []).length > 1 || (games.get(f.team_a) || []).length > 1) continue; // double gameweeks: can't split by match
+    const inMatch = [];
+    let confirmed = false;
+    for (const [id, rows] of Object.entries(ctx.recent.players)) {
+      const p = ctx.playersById.get(Number(id));
+      if (!p || (p.team !== f.team_h && p.team !== f.team_a)) continue;
+      const r = rows.find((x) => x[F.gw] === gw);
+      if (!r || !r[F.minutes]) continue;
+      if (r[F.bonus] > 0) confirmed = true;
+      inMatch.push({ id: Number(id), bps: r[F.bps] });
+    }
+    if (confirmed || !inMatch.length) continue;
+    for (const [id, b] of provisionalBonus(inMatch)) prov.set(id, b);
+  }
   const nextKick = (id) => (games.get(ctx.playersById.get(id)?.team) || []).filter((f) => !f.started).map((f) => f.kickoff_time).sort()[0];
-  return { ptsOf: (id) => pts.get(id) ?? 0, minsOf: (id) => mins.get(id) ?? 0, stateOf, nextKick };
+  return { ptsOf: (id) => (pts.get(id) ?? 0) + (prov.get(id) ?? 0), provOf: (id) => prov.get(id) ?? 0, minsOf: (id) => mins.get(id) ?? 0, stateOf, nextKick };
 }
 
 function predictionsFor(ctx, gw) {
@@ -43,7 +60,7 @@ export function buildReview(ctx, gw, picksRec) {
   const facts = gameweekFacts(ctx, gw);
   const xpOf = pred ? (id) => pred.xp[id] ?? 0 : (id) => ctx.proj.get(id)?.gws[gw]?.xp ?? 0;
   const r = reviewGameweek({
-    picks: picksRec.picks, player: (id) => ctx.playersById.get(id), xpOf, ptsOf: facts.ptsOf, stateOf: facts.stateOf,
+    picks: picksRec.picks, player: (id) => ctx.playersById.get(id), xpOf, ptsOf: facts.ptsOf, stateOf: facts.stateOf, minsOf: facts.minsOf,
     transfers: picksRec.transfers || [], hitCost: picksRec.hitCost || 0,
   });
   return { ...r, facts, xpOf, hasPred: !!pred, chip: picksRec.chip };
@@ -62,7 +79,8 @@ function currentPicks(ctx, gw) {
 function leagueLive(ctx, gw, facts, me, xpOf, finished) {
   const rv = ctx.rivals;
   if (!rv || rv.gw !== gw) return '';
-  const score = (picks, hits) => {
+  const score = (raw, hits) => {
+    const picks = applyAutoSubs(raw, (id) => ctx.playersById.get(id), facts.minsOf, facts.stateOf).picks;
     let pts = 0; let proj = 0;
     for (const p of picks) {
       if (!p.multiplier) continue;
@@ -98,17 +116,20 @@ export function reviewCard(ctx) {
   const finished = ev.finished;
   const stateIcon = { played: '✅', playing: '🔴', 'to play': '⏳', 'no match': '–' };
   const kick = (id) => { const k = r.facts.nextKick(id); return k ? new Date(k).toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
-  const rows = team.picks.map((p) => {
+  const rows = r.picks.map((p) => {
     const st = r.facts.stateOf(p.element);
     const pts = r.facts.ptsOf(p.element);
     const xp = r.hasPred ? (ctx.predictions.gws[gw].xp[p.element] ?? 0) : (ctx.proj.get(p.element)?.gws[gw]?.xp ?? 0);
     const benched = p.multiplier === 0;
     const zeroMins = st === 'played' && r.facts.minsOf(p.element) === 0 && !benched;
+    const subIn = r.autoSubs.some((x) => x.in === p.element);
+    const subOut = r.autoSubs.some((x) => x.out === p.element);
+    const prov = r.facts.provOf(p.element);
     return `${p.position === 12 ? '<tr><td colspan="4" class="muted small">Bench</td></tr>' : ''}<tr class="${benched ? 'muted' : ''}">
-      <td>${stateIcon[st]} <button class="link plink" data-player="${p.element}">${name(p.element)}</button>${p.is_captain ? ' <span class="role">C</span>' : ''}${zeroMins ? ' <span class="badge warn" title="Didn\'t play: a bench player may come on automatically">0 mins</span>' : ''}</td>
+      <td>${stateIcon[st]} <button class="link plink" data-player="${p.element}">${name(p.element)}</button>${p.is_captain ? ' <span class="role">C</span>' : ''}${subIn ? ' <span class="badge ok" title="Comes on as an automatic substitute">↑ sub on</span>' : subOut ? ' <span class="badge warn" title="Didn\'t play: replaced automatically">↓ subbed off</span>' : zeroMins ? ' <span class="badge warn" title="Didn\'t play, and no bench player can come on yet">0 mins</span>' : ''}</td>
       <td class="muted small">${st === 'to play' ? esc(kick(p.element)) : st}</td>
       <td class="num">${xp.toFixed(1)}</td>
-      <td class="num"><b>${st === 'to play' ? '–' : pts * (p.multiplier || 1)}</b></td></tr>`;
+      <td class="num"><b>${st === 'to play' ? '–' : pts * (p.multiplier || 1)}</b>${prov ? `<span class="muted small" title="Includes provisional bonus not yet confirmed by FPL"> (+${prov}*)</span>` : ''}</td></tr>`;
   }).join('');
 
   const lessons = gameweekLessons(r, (id) => ctx.playersById.get(id)?.web_name ?? '?', { finished });
@@ -132,12 +153,14 @@ export function reviewCard(ctx) {
       ${finished ? `<div><span>Expected</span><b>${r.expected.toFixed(0)}</b></div>` : `<div><span>Likely final</span><b>~${r.projected.toFixed(0)}</b></div>`}
     </div>
     ${headline}
+    ${ctx.team?.entry_history?.event === gw && !r.autoSubs.length && Math.abs(ctx.team.entry_history.points - (r.actual + r.hitCost)) >= 1 && !team.picks.some((p) => r.facts.provOf(p.element))
+      ? `<p class="muted small">FPL's own figure for you at the last update was ${ctx.team.entry_history.points}${r.hitCost ? ' before hits' : ''}; small differences come from FPL updating player scores and your total at slightly different times.</p>` : ''}
     ${lessons.length ? `<h3>${finished ? 'Lessons' : 'So far'}</h3><ul class="lessons">${lessons.map((l) => `<li class="${l.tone}">${tone[l.tone]} ${esc(l.text)}</li>`).join('')}</ul>` : ''}
     ${leagueLive(ctx, gw, r.facts, r, r.xpOf, finished)}
     <details ${finished ? '' : 'open'}><summary class="small">Your players: expected v actual</summary>
       <div class="grid-wrap"><table class="mini wide"><thead><tr><th>Player</th><th></th><th class="num">Expected</th><th class="num">Points</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted small">✅ played · 🔴 playing · ⏳ to play. "Expected" is what the site predicted before the deadline. Captain's points shown doubled.
-        ${r.hitCost ? `Includes −${r.hitCost} for hits. ` : ''}From the data update ${esc(timeAgo(ctx.meta.updatedAt))}: updates come every few hours, not minute by minute. Bonus points are added after each match; automatic substitutions aren't included.</p>
+        ${r.hitCost ? `Includes −${r.hitCost} for hits. ` : ''}From the data update ${esc(timeAgo(ctx.meta.updatedAt))}: updates come every few hours, not minute by minute. * = provisional bonus worked out from the match's BPS, before FPL confirms it. Automatic substitutions are shown as they stand.</p>
     </details>
   </section>`;
 }
