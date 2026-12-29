@@ -12,11 +12,17 @@ team ID. It uses no paid services.
 | Tab | What it's for |
 |---|---|
 | **My team** | This week's answer: what to do in numbered steps, why, the team to pick on a pitch, the weeks ahead, and how the last gameweek went |
-| **Planner** | The next 6 gameweeks one by one, the options compared, your chips, and places to change things: players you want or don't want, transfers you've made, free transfers, prices and team news |
+| **Planner** | The next 6 gameweeks one by one, the options compared, your chips (you can choose the week yourself), and places to change things: players you want or don't want, transfers you've made, free transfers, prices and team news |
 | **Players** | Expected points and stats for every player, and a fixture planner for every club |
 | **Leagues** | Your mini-leagues: players who can hurt you, players who give you an edge, head to head, and the table |
 
 Tap any player for their recent scores, fixtures, stats and news.
+
+**Check a team.** On My team, tap *Check a different team from a screenshot* and choose a screenshot
+of Pick Team in the FPL app. The site reads the names, gives the team's expected points and suggests
+line-up fixes and the best one, two or three changes, which you can try with one tap. The picture is
+read on your own device by a free text reader (Tesseract) and is never uploaded. If a name is misread,
+add or remove players by hand. In a Free Hit week, *This is my GW… team* shows it on My team.
 
 **One plan, everywhere.** My team, the Planner and the deadline reminder all show the same plan
 (`data/plan.json`), so they can't disagree. In a Free Hit week the plan lists the full 15 players
@@ -80,6 +86,7 @@ saves a copy of the data in the repo.
 | `js/model/` | The rules and maths, used by both the site and the tests |
 | `js/views/` | What each tab looks like |
 | `vendor/highs/` | HiGHS, the free open-source solver (MIT licence) |
+| `vendor/tesseract/` | Tesseract, the free open-source text reader for screenshots (Apache licence). Loaded only when you choose a picture |
 | `data/` | Saved data. **Don't edit by hand**: the Action overwrites it. `data/seasons/` keeps one snapshot per finished season |
 | `tests/` | Automatic checks of the rules |
 

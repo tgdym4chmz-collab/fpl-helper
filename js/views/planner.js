@@ -1,13 +1,13 @@
 // "Planner": the next six gameweeks, week by week, with other options compared and
 // the choices you can change yourself.
 
-import { esc, price, ukDateTime } from '../format.js';
+import { esc, price, ukDateTime, countdown } from '../format.js';
 import { mySquad, loadSettings, saveSettings, clearSettings } from '../settings.js';
-import { currentPlan, loadWishes, saveWishes } from '../planner.js';
+import { currentPlan, loadWishes, saveWishes, toggleWish } from '../planner.js';
 import { NEWS_OPTIONS, loadOverrides, saveOverrides } from '../overrides.js';
 import { CHIP_LABELS } from '../model/chips.js';
 import { renderPitch } from './pitch.js';
-import { moveRow, weekCards } from './team.js';
+import { moveRow, weekCards, deadlinePassed } from './team.js';
 import { buildIcs } from '../ics.js';
 
 const state = { gw: null, open: {} };
@@ -38,10 +38,19 @@ function optionsCard(ctx, plan) {
     ${c?.used && plan.options.some((o) => !o.chosen && o.points > best.points) ? `<p class="small">Another option scores a touch more on paper, but a gap this small is a coin toss. Yours includes ${nm(ctx, c.id)}, whom ${c.owners} of your ${c.of} rivals own.</p>` : ''}</section>`;
 }
 
+const chipSelect = (plan, c) => {
+  const weeks = plan.gws.filter((g) => g >= c.start && g <= c.stop);
+  if (!weeks.length) return `<b>${c.gw ? `GW${c.gw}` : 'Hold'}</b>`;
+  const auto = `${c.choice ? "Planner's choice" : c.gw ? `GW${c.gw} (planned)` : 'Hold (planned)'}`;
+  return `<select data-chip="${c.key}" aria-label="When to play ${c.label}"><option value="">${auto}</option>
+    ${weeks.map((g) => `<option value="${g}" ${c.choice === g ? 'selected' : ''}>GW${g}</option>`).join('')}<option value="hold" ${c.choice === 'hold' ? 'selected' : ''}>Don't use yet</option></select>`;
+};
+
 function chipsCard(ctx, plan) {
   const used = (ctx.team.chips_used || []).map((c) => `${CHIP_LABELS[c.name] || c.name} (GW${c.event})`).join(', ');
-  return `<section class="card"><h2>Your chips</h2>
-    ${plan.chips.length ? plan.chips.map((c) => `<div class="opt ${c.gw ? 'chosen' : ''}"><span>${c.label} <small class="muted">usable GW${Math.max(c.start, plan.gw)}–${c.stop}</small></span><b>${c.gw ? `GW${c.gw}` : 'Hold'}</b></div>`).join('') : '<p>None left.</p>'}
+  return `<section class="card" id="chips"><h2>Your chips</h2>
+    <p class="muted small">Playing one in a different week, or want to see what happens? Change it here and the plan updates.</p>
+    ${plan.chips.length ? plan.chips.map((c) => `<div class="opt ${c.gw ? 'chosen' : ''}"><span>${c.label} <small class="muted">usable GW${Math.max(c.start, plan.gw)}–${c.stop}</small></span>${chipSelect(plan, c)}</div>`).join('') : '<p>None left.</p>'}
     ${plan.chips.some((c) => c.hold) ? '<p class="muted small">"Hold" means wait for a double gameweek (teams play twice) or a blank one (teams don\'t play). They haven\'t been announced yet, and that\'s when chips score most. The plan moves them there automatically.</p>' : ''}
     ${used ? `<p class="muted small">Already used: ${used}.</p>` : ''}</section>`;
 }
@@ -79,6 +88,7 @@ function numbersCard(ctx, my) {
 }
 
 function render(ctx) {
+  if (!countdown(ctx.nextEvent.deadline_time)) return deadlinePassed(ctx);
   const my = mySquad(ctx);
   const res = currentPlan(ctx);
   const wishes = loadWishes(my.gw);
@@ -105,6 +115,15 @@ function bind(root, ctx, rerender) {
   const on = (act, fn) => root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', () => fn(b)));
   root.querySelectorAll('[data-week]').forEach((b) => b.addEventListener('click', () => { const x = root.querySelector('.weeks').scrollLeft; state.gw = Number(b.dataset.week); again(); document.querySelector('.weeks').scrollLeft = x; }));
   root.querySelectorAll('[data-open]').forEach((d) => d.addEventListener('toggle', () => { state.open[d.dataset.open] = d.open; }));
+  root.querySelectorAll('[data-chip]').forEach((el) => el.addEventListener('change', () => {
+    const w = loadWishes(gw);
+    if (el.value === '') delete w.chipAt[el.dataset.chip]; else w.chipAt[el.dataset.chip] = el.value === 'hold' ? 'hold' : Number(el.value);
+    if (typeof w.chipAt[el.dataset.chip] === 'number') for (const [k, v] of Object.entries(w.chipAt)) if (k !== el.dataset.chip && v === w.chipAt[el.dataset.chip]) delete w.chipAt[k]; // one chip a week
+    saveWishes(w);
+    const s = loadSettings(gw);
+    if (s.chip) { delete s.chip; saveSettings(s); } // your choice here replaces "I've done this"
+    again();
+  }));
   root.querySelectorAll('[data-wish]').forEach((b) => b.addEventListener('click', () => {
     const w = loadWishes(gw); w[b.dataset.wish] = w[b.dataset.wish].filter((id) => id !== Number(b.dataset.id)); saveWishes(w); again();
   }));
@@ -114,9 +133,8 @@ function bind(root, ctx, rerender) {
     const own = mySquad(ctx).squad.some((q) => q.id === p.id);
     if (kind === 'keep' && !own) { alert(`You don't own ${p.web_name}.`); return; }
     if (kind === 'in' && own) { alert(`You already own ${p.web_name}. Choose "keep" instead.`); return; }
-    const w = loadWishes(gw);
-    for (const k of ['in', 'keep', 'avoid']) w[k] = w[k].filter((id) => id !== p.id);
-    w[kind].push(p.id); saveWishes(w); again();
+    if (!loadWishes(gw)[kind].includes(p.id)) toggleWish(gw, kind, p.id);
+    again();
   });
   root.querySelectorAll('[data-set]').forEach((el) => el.addEventListener('change', () => change((s) => {
     const v = el.value === '' ? null : Number(el.value);
@@ -133,7 +151,7 @@ function bind(root, ctx, rerender) {
   const news = (fn) => { const o = loadOverrides(gw); fn(o); saveOverrides(o); ctx.recompute(); again(); };
   on('add-news', () => { const p = find('[data-news="player"]'); if (p) news((o) => { o.players[p.id] = root.querySelector('[data-news="key"]').value; }); });
   on('unnews', (b) => news((o) => { delete o.players[b.dataset.id]; }));
-  on('reset', () => { if (!confirm('Forget everything you entered for this gameweek?')) return; clearSettings(); saveWishes({ gw, in: [], keep: [], avoid: [] }); news((o) => { o.players = {}; }); });
+  on('reset', () => { if (!confirm('Forget everything you entered for this gameweek?')) return; clearSettings(); saveWishes({ gw, in: [], keep: [], avoid: [], chipAt: {} }); news((o) => { o.players = {}; }); });
   on('copy', async () => {
     const link = `${location.origin}${location.pathname}#import=${encodeURIComponent(btoa(JSON.stringify(loadSettings(gw))))}`;
     try {

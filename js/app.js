@@ -6,6 +6,7 @@ import { teamView } from './views/team.js';
 import { plannerView } from './views/planner.js';
 import { playersView } from './views/players.js';
 import { leaguesView } from './views/leagues.js';
+import { checkView } from './views/check.js';
 import { WEIGHTS } from '../config/weights.js';
 import { buildModel, projectAll } from './model/xp.js';
 import { loadOverrides, applyOverrides } from './overrides.js';
@@ -15,7 +16,7 @@ import { openProfile } from './views/profile.js';
 import { saveSettings } from './settings.js';
 import { seasonOverView, teamNotice, squadBuilderView } from './views/season.js';
 
-const views = { team: teamView, planner: plannerView, players: playersView, leagues: leaguesView };
+const views = { team: teamView, planner: plannerView, players: playersView, leagues: leaguesView, check: checkView };
 // Addresses from the old version of the site still work.
 const OLD = { home: 'team', squad: 'team', lineup: 'team', transfers: 'planner', chips: 'planner', fixtures: 'players', rivals: 'leagues' };
 
@@ -55,7 +56,7 @@ function importFromLink() {
 function render() {
   const hash = (location.hash || '#team').slice(1);
   const tab = views[hash] ? hash : OLD[hash] || 'team';
-  document.querySelectorAll('.tabs a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('.tabs a').forEach((a) => (a.dataset.tab === (tab === 'check' ? 'team' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const root = document.getElementById('view');
   root.dataset.tab = tab;
   const other = special(tab);

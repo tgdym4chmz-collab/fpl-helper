@@ -28,7 +28,7 @@ export function lineupFor(squad, proj, gw, W, chip = null) {
 
 /** The best 15 for a single gameweek with everything you could spend (Free Hit). */
 export function freeHitSquad(highs, args, gw, opts) {
-  const r = solvePlan(highs, { ...args, gws: [gw], chips: { [gw]: 'wildcard' }, force: {}, W: { ...args.W, benchWeight: 0.15, moveFriction: 0 } }, opts);
+  const r = solvePlan(highs, { ...args, gws: [gw], chips: { [gw]: 'wildcard' }, force: { preferTeam: args.force.preferTeam }, W: { ...args.W, benchWeight: 0.15, moveFriction: 0 } }, opts);
   return r?.steps[0].squad ?? null;
 }
 
@@ -37,6 +37,8 @@ export function freeHitSquad(highs, args, gw, opts) {
  * @param {object} a  { squad, bank, ft, sellPrices, players, proj, gw, W, rules, chipDefs, chipsUsed, force }
  *   force: { in: [ids you want], keep: [ids not to sell], avoid: [ids not to buy], chips: { gw: name },
  *            chipNow: a chip you've already played this week,
+ *            chipAt: { 'freehit-20': 24 or 'hold' } (chip name and window start → your choice),
+ *            prevChips, preferTeam: the last plan's chip timing and one-week team,
  *            prefer: [ids in the last plan, given a small head start] }
  *   cover: { id, owners, of } the player most of your rivals own, or null
  */
@@ -53,10 +55,12 @@ export function makeGameplan(highs, a, opts = {}) {
   const left = status.filter((c) => c.state === 'available' || c.state === 'upcoming');
   const season = seasonChipPlan({ left, squad, bank, sellPrices, players: usable, proj, from: gw, W, rules });
   const base = {};
-  for (const p of season.plan) if (p.gw && gws.includes(p.gw)) base[p.gw] = p.chip.name;
+  const mine = (c) => force.chipAt?.[`${c.name}-${c.start_event}`]; // your own choice for this chip
+  for (const c of left) { const g = mine(c); if (typeof g === 'number' && gws.includes(g)) base[g] = c.name; }
+  for (const p of season.plan) if (!mine(p.chip) && p.gw && gws.includes(p.gw) && !base[p.gw]) base[p.gw] = p.chip.name;
 
   // Chips that run out within the plan must be used, so try every week for them.
-  const expiring = left.filter((c) => c.state === 'available' && c.stop_event <= last);
+  const expiring = left.filter((c) => c.state === 'available' && c.stop_event <= last && !mine(c));
   const legal = (chips) => {
     const fh = Object.entries(chips).filter(([, c]) => c === 'freehit').map(([g]) => Number(g));
     return !fh.some((g) => fh.includes(g + 1));
@@ -94,7 +98,10 @@ export function makeGameplan(highs, a, opts = {}) {
     const points = weeks.reduce((t, w) => t + w.lineup.xp - w.hitCost, 0);
     return { ...o, weeks, score, points };
   };
-  let solved = options.slice(0, 8).map((o) => evaluate(o)).filter(Boolean).sort((x, y) => y.score - x.score);
+  // Level options: stay with the last plan's chip timing.
+  const same = (o) => force.prevChips && JSON.stringify(Object.entries(o.chips).sort()) === JSON.stringify(Object.entries(force.prevChips).sort());
+  const rank = (o) => o.score + (same(o) ? W.planLoyalty ?? 0 : 0);
+  let solved = options.slice(0, 8).map((o) => evaluate(o)).filter(Boolean).sort((x, y) => rank(y) - rank(x));
   if (!solved.length) return null;
   let best = solved[0];
 
@@ -106,9 +113,9 @@ export function makeGameplan(highs, a, opts = {}) {
     if (!has(best)) {
       const with_ = solved.slice(0, 2)
         .map((o) => evaluate({ chips: o.chips, cover: true }, { force: { ...force, in: [...(force.in || []), star.id] } }))
-        .filter(Boolean).sort((x, y) => y.score - x.score)[0];
+        .filter(Boolean).sort((x, y) => rank(y) - rank(x))[0];
       if (with_) {
-        cover = { ...star, cost: best.score - with_.score, used: best.score - with_.score <= W.coverMargin };
+        cover = { ...star, cost: Math.max(0, best.score - with_.score), used: rank(best) - rank(with_) <= W.coverMargin + (force.prevCover ? 1 : 0) };
         solved = [...solved, with_];
         if (cover.used) best = with_;
       }
@@ -132,13 +139,13 @@ export function makeGameplan(highs, a, opts = {}) {
     })),
     chips: season.plan.map((p) => {
       const g = Object.entries(best.chips).find(([k, n]) => n === p.chip.name && Number(k) >= p.chip.start_event && Number(k) <= p.chip.stop_event)?.[0];
-      return { name: p.chip.name, label: p.chip.label, start: p.chip.start_event, stop: p.chip.stop_event, gw: g ? Number(g) : gws.includes(p.gw) ? null : p.gw, hold: !g && p.hold };
+      return { key: `${p.chip.name}-${p.chip.start_event}`, choice: mine(p.chip) ?? null, name: p.chip.name, label: p.chip.label, start: p.chip.start_event, stop: p.chip.stop_event, gw: g ? Number(g) : gws.includes(p.gw) ? null : p.gw, hold: !g && p.hold };
     }),
   };
 }
 
 // Raise this when the way plans are worked out changes, so old saved plans aren't reused.
-const ENGINE = 2;
+const ENGINE = 3;
 
 /**
  * A fingerprint of everything the plan depends on, so the browser knows whether the
@@ -149,7 +156,7 @@ export function planKey({ gw, squad, bank, ft, sellPrices, updatedAt, W, news = 
   let h = 0; // short code for the settings, so changing config/weights.js triggers a new plan
   for (const c of JSON.stringify(W || {})) h = (h * 31 + c.charCodeAt(0)) | 0;
   return JSON.stringify([ENGINE, updatedAt, h, gw, ids, ids.map((id) => sellPrices.get(id)), bank, ft, news,
-    force.in || [], force.keep || [], force.avoid || []]);
+    force.in || [], force.keep || [], force.avoid || [], force.chipAt || {}]);
 }
 
 /** The player you don't own that most of your mini-league rivals do (or null). */
@@ -164,4 +171,16 @@ export function starToCover(rivals, squad, W) {
   const owners = managers.filter((m) => rivalSquad(m).some((p) => p.element === top[0])).length;
   const captains = managers.filter((m) => m.picks.some((p) => p.element === top[0] && p.is_captain)).length;
   return owners / managers.length >= W.coverOwnership ? { id: top[0], owners, captains, of: managers.length } : null;
+}
+
+/** What to carry over from the last plan for the same gameweek, so advice stays steady. */
+export function carryOver(old, gw) {
+  if (old?.gw !== gw) return {};
+  const fh = old.weeks.find((w) => w.chip === 'freehit');
+  return {
+    prefer: old.weeks.flatMap((w) => w.moves.map((m) => m.in)),
+    preferTeam: fh ? [...fh.starters, ...fh.bench] : [],
+    prevChips: Object.fromEntries(old.weeks.filter((w) => w.chip).map((w) => [w.gw, w.chip])),
+    prevCover: !!old.cover?.used,
+  };
 }

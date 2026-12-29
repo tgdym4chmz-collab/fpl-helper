@@ -90,6 +90,9 @@ export const WEIGHTS = {
   maxHitsPerWeek: 1,
   // Small cost per transfer, so the plan doesn't swap players who are nearly identical.
   moveFriction: 0.4,
+  // Stick with the last plan's chip timing unless another beats it by this many points,
+  // so the advice doesn't flip back and forth when two options are level.
+  planLoyalty: 1.5,
   // If a plan that includes the player most of your mini-league rivals own is within this
   // many points (over the whole plan) of the best plan, use it. At that distance it's a
   // coin toss on points, and it stops rivals pulling away when he scores.

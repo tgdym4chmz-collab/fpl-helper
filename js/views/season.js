@@ -26,7 +26,7 @@ export function seasonOverView(ctx) {
   const t = ctx.team;
   const leagues = (ctx.rivals?.leagues || []).map((l) => {
     const me = l.entries.find((e) => e.me);
-    return me ? `<li>${esc(l.name)}: finished <b>${me.rank}${suffix(me.rank)}</b> of ${l.size ?? l.entries.length}</li>` : '';
+    return me ? `<li>${esc(l.name.trim())}: finished <b>${me.rank}${suffix(me.rank)}</b> of ${l.size ?? l.entries.length}</li>` : '';
   }).join('');
   return `
     <section class="card">

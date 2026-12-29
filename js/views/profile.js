@@ -8,6 +8,9 @@ import { suspensionText } from '../model/discipline.js';
 import { nextFixtureText } from './pitch.js';
 import { shirtSvg } from './kits.js';
 import { loadWatch, toggleWatch } from '../watch.js';
+import { loadWishes, toggleWish } from '../planner.js';
+import { mySquad } from '../settings.js';
+import { teamState } from '../model/season.js';
 
 /** Last few gameweeks for a player from recent.json, as objects. */
 export function recentRows(recent, id) {
@@ -21,6 +24,15 @@ function bars(rows) {
   return `<div class="bars" role="img" aria-label="Points in the last ${rows.length} gameweeks: ${rows.map((r) => `GW${r.gw} ${r.points}`).join(', ')}">
     ${rows.map((r) => `<div class="bar-col"><span class="bar-val">${r.points}</span><span class="bar ${r.minutes ? '' : 'dnp'}" style="height:${Math.max(2, (Math.max(r.points, 0) / max) * 60)}px"></span><span class="bar-lab">${r.gw}</span></div>`).join('')}
   </div>`;
+}
+
+/** "Get", "Keep" and "Never buy" buttons that feed the planner. */
+function planButtons(ctx, id) {
+  if (!ctx.nextEvent || teamState(ctx.meta, ctx.team) !== 'ok') return '';
+  const w = loadWishes(ctx.nextEvent.id);
+  const own = mySquad(ctx).squad.some((p) => p.id === id);
+  const b = (kind, off, on) => `<button class="wishbtn" data-plan="${kind}" data-id="${id}" aria-pressed="${w[kind].includes(id)}">${w[kind].includes(id) ? on : off}</button>`;
+  return `<div class="wishrow">${own ? b('keep', 'Keep in my plan', '✓ Kept in your plan') : b('in', 'Get in my plan', '✓ In your plan') + b('avoid', 'Never buy', '✓ Never buying')}</div>`;
 }
 
 export function profileHtml(ctx, id) {
@@ -45,6 +57,7 @@ export function profileHtml(ctx, id) {
       <button class="watch-btn" data-watch="${p.id}" aria-pressed="${loadWatch().has(p.id)}">${loadWatch().has(p.id) ? '★ On your watchlist' : '☆ Add to watchlist'}</button>
       <div class="muted">${esc(team?.name)} · ${p.position} · ${price(p.now_cost)}${p.cost_change_start ? ` (${p.cost_change_start > 0 ? '+' : '−'}£${Math.abs(p.cost_change_start / 10).toFixed(1)}m this season)` : ''} · owned by ${p.selected_by_percent}%</div>
     </div>
+    ${planButtons(ctx, id)}
     ${p.news ? `<p class="news">${esc(p.news)}${p.news_added ? ` <span class="muted small">(${esc(ukDateTime(p.news_added))})</span>` : ''}</p>` : ''}
     ${ban ? `<p class="news">🟨 ${esc(ban)}</p>` : ''}
     ${tr.level ? `<p class="trend ${tr.level}">${tr.level.startsWith('up') ? '💹' : '📉'} ${esc(TREND_TEXT[tr.level])} (${tr.netText} net transfers this week)</p>` : ''}
@@ -88,6 +101,13 @@ export function openProfile(ctx, id) {
         const on = toggleWatch(Number(w.dataset.watch));
         w.textContent = on ? '★ On your watchlist' : '☆ Add to watchlist';
         w.setAttribute('aria-pressed', String(on));
+        dialog.dataset.changed = '1';
+        return;
+      }
+      const pl = e.target.closest('[data-plan]');
+      if (pl) {
+        toggleWish(ctx.nextEvent.id, pl.dataset.plan, Number(pl.dataset.id));
+        pl.closest('.wishrow').outerHTML = planButtons(ctx, Number(pl.dataset.id));
         dialog.dataset.changed = '1';
         return;
       }

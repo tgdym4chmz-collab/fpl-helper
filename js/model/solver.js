@@ -87,6 +87,8 @@ export function buildProblem({ squad, bank, ft, sellPrices, players, proj, gws, 
       add([[1, `h${t}`]], '=', 0);
       add([[1, `f${t + 1}`], [-1, `f${t}`]], '<=', 0); // kept, but no extra one
     } else if (chip === 'wildcard') {
+      // A small head start for the last plan's team, so it doesn't change over nothing.
+      for (const p of cands) if (force.preferTeam?.includes(p.id)) obj.push([0.3, S(p)]);
       add([[1, `h${t}`]], '=', 0);
       add([[1, `f${t + 1}`], [-1, `f${t}`]], '<=', 0);
     } else {

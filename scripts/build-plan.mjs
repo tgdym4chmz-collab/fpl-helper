@@ -12,7 +12,7 @@ import loadHighs from '../vendor/highs/highs.mjs';
 import { WEIGHTS as W } from '../config/weights.js';
 import { buildModel, projectAll } from '../js/model/xp.js';
 import { estimateFreeTransfers, squadPrices, realSquad } from '../js/model/estimates.js';
-import { makeGameplan, planKey, starToCover } from '../js/model/gameplan.js';
+import { makeGameplan, planKey, starToCover, carryOver } from '../js/model/gameplan.js';
 
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data');
 const read = (f) => readFile(path.join(DATA, f), 'utf8').then(JSON.parse).catch(() => null);
@@ -31,11 +31,10 @@ export async function buildPlan({ bootstrap, fixtures, recent, team, rivals, las
   const key = planKey({ gw: next.id, squad, bank, ft, sellPrices, updatedAt: meta.updatedAt, W });
   if (old?.key === key) return old;
   const proj = projectAll(buildModel({ bootstrap, fixtures, recent, lastSeason }, W), bootstrap.players, next.id, 38);
-  const prefer = old?.gw === next.id ? old.weeks.flatMap((w) => w.moves.map((m) => m.in)) : [];
   const plan = makeGameplan(await loadHighs(), {
     squad, bank, ft, sellPrices, players: bootstrap.players, proj, gw: next.id, W,
     rules: { team_limit: bootstrap.rules.team_limit, maxFt }, chipDefs: bootstrap.chips, chipsUsed: team.chips_used,
-    cover: starToCover(rivals, squad, W), force: { prefer },
+    cover: starToCover(rivals, squad, W), force: carryOver(old, next.id),
   });
   return plan && { key, ...plan };
 }

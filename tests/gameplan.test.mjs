@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { WEIGHTS } from '../config/weights.js';
 import loadHighs from '../vendor/highs/highs.mjs';
 import { solvePlan, pairMoves } from '../js/model/solver.js';
-import { makeGameplan, lineupFor, planKey, starToCover } from '../js/model/gameplan.js';
+import { makeGameplan, lineupFor, planKey, starToCover, carryOver } from '../js/model/gameplan.js';
 
 const highs = await loadHighs();
 const W = { ...WEIGHTS, decisionHorizon: 3 };
@@ -132,4 +132,27 @@ test('the saved plan is only reused when nothing has changed', () => {
   assert.notEqual(planKey(a), planKey({ ...a, ft: 2 }));
   assert.notEqual(planKey(a), planKey({ ...a, news: { 3: 'out' } }));
   assert.notEqual(planKey(a), planKey({ ...a, W: { ...W, hitCost: 5 } }));
+});
+
+test('level options: the plan stays with last time, but moves when something is clearly better', () => {
+  const level = world([['MID', 20, 50, [9, 9, 1]]], { from: 18 });
+  const at = (w, prevChips) => plan(w, { force: { prevChips } }).weeks.find((x) => x.chip === 'freehit').gw;
+  assert.equal(at(level, { 18: 'freehit' }), 18);
+  assert.equal(at(level, { 19: 'freehit' }), 19);
+  const clear = world([['MID', 20, 50, [1, 25, 1]], ['FWD', 21, 50, [1, 25, 1]]], { from: 18 });
+  assert.equal(at(clear, { 18: 'freehit' }), 19);
+});
+
+test('your own chip choice is followed: a week you pick, or not at all', () => {
+  const w = world([['MID', 20, 50, [1, 25, 1]]], { from: 18 });
+  const chips = (choice) => plan(w, { force: { chipAt: { 'freehit-2': choice } } }).weeks.filter((x) => x.chip).map((x) => x.gw);
+  assert.deepEqual(chips(18), [18]);
+  assert.deepEqual(chips('hold'), []);
+});
+
+test('only a plan for the same gameweek is carried over', () => {
+  const old = { gw: 18, cover: { used: true }, weeks: [{ gw: 18, chip: 'freehit', moves: [], starters: [1], bench: [2] }, { gw: 19, chip: null, moves: [{ out: 3, in: 4 }], starters: [], bench: [] }] };
+  assert.deepEqual(carryOver(old, 18), { prefer: [4], preferTeam: [1, 2], prevChips: { 18: 'freehit' }, prevCover: true });
+  assert.deepEqual(carryOver(old, 19), {});
+  assert.deepEqual(carryOver(null, 19), {});
 });
