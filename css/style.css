@@ -174,3 +174,6 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--lime); }
 .file { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; } .file input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; } .file:focus-within { outline: 3px solid var(--text); outline-offset: 2px; } .spin.dark { border-color: rgba(0, 0, 0, .25); border-top-color: var(--ink); } .row { align-items: center; }
 .score { display: flex; align-items: center; gap: 14px; } .score > b { font-size: 2.8rem; line-height: 1; font-weight: 800; letter-spacing: -.03em; } .score small { display: block; color: var(--muted); } .bar-bg.big { height: 10px; margin: 14px 0 10px; }
 .kv { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .92rem; } .kv:last-child { border-bottom: 0; } .why p { margin: 6px 0 0; }
+/* Phones: fit the main columns without swiping. */
+.league td:nth-child(2) { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .table.players th, .table.players td { padding-left: 3px; padding-right: 3px; } .table.players td, .league td { font-size: .87rem; } .who { gap: 6px; } .who .shirt { width: 24px; } }
