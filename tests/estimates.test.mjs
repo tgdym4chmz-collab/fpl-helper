@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateFreeTransfers, sellingPrice, squadPrices } from '../js/model/estimates.js';
+import { estimateFreeTransfers, sellingPrice, squadPrices, realSquad } from '../js/model/estimates.js';
 
 const h = (event, event_transfers = 0, hits = 0) => ({ event, event_transfers, event_transfers_cost: hits * 4 });
 
@@ -59,4 +59,10 @@ test('purchase price: latest transfer in, ignoring Free Hit weeks, else start pr
   assert.equal(r.get(2).purchase, 50);
   assert.equal(r.get(3).purchase, 65); // start price = 70 − 5
   assert.equal(r.get(3).sell, 67);
+});
+
+test('after a Free Hit week, planning uses the squad and bank from before it', () => {
+  const team = { picks: [{ element: 1 }], entry_history: { bank: 2 }, active_chip: 'freehit', before: { picks: [{ element: 9 }], entry_history: { bank: 34 } } };
+  assert.deepEqual(realSquad(team), { picks: [{ element: 9 }], bank: 34 });
+  assert.deepEqual(realSquad({ ...team, active_chip: null }), { picks: [{ element: 1 }], bank: 2 });
 });

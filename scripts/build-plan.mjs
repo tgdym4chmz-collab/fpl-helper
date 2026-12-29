@@ -11,7 +11,7 @@ import path from 'node:path';
 import loadHighs from '../vendor/highs/highs.mjs';
 import { WEIGHTS as W } from '../config/weights.js';
 import { buildModel, projectAll } from '../js/model/xp.js';
-import { estimateFreeTransfers, squadPrices } from '../js/model/estimates.js';
+import { estimateFreeTransfers, squadPrices, realSquad } from '../js/model/estimates.js';
 import { makeGameplan, planKey, starToCover } from '../js/model/gameplan.js';
 
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data');
@@ -21,12 +21,13 @@ export async function buildPlan({ bootstrap, fixtures, recent, team, rivals, las
   const next = bootstrap.events.find((e) => e.is_next);
   if (!next || !team?.picks?.length) return null;
   const byId = new Map(bootstrap.players.map((p) => [p.id, p]));
-  const squad = team.picks.map((pk) => byId.get(pk.element)).filter(Boolean);
+  const real = realSquad(team); // not a Free Hit team
+  const squad = real.picks.map((pk) => byId.get(pk.element)).filter(Boolean);
   if (squad.length !== 15) return null;
   const maxFt = 1 + (bootstrap.rules.max_extra_free_transfers ?? 4);
   const ft = estimateFreeTransfers(team.history, team.chips_used, maxFt, W.hitCost).ft;
-  const sellPrices = new Map([...squadPrices(team.picks, team.transfers, team.chips_used, byId)].map(([id, v]) => [id, v.sell]));
-  const bank = team.entry_history?.bank ?? team.last_deadline_bank ?? 0;
+  const sellPrices = new Map([...squadPrices(real.picks, team.transfers, team.chips_used, byId)].map(([id, v]) => [id, v.sell]));
+  const bank = real.bank;
   const key = planKey({ gw: next.id, squad, bank, ft, sellPrices, updatedAt: meta.updatedAt, W });
   if (old?.key === key) return old;
   const proj = projectAll(buildModel({ bootstrap, fixtures, recent, lastSeason }, W), bootstrap.players, next.id, 38);

@@ -171,7 +171,7 @@ export function holdValues(values, gws, W) {
 }
 
 /**
- * The whole season's chip plan, used by the Chips tab and the reminder so they
+ * The whole season's chip plan, used by the planner (gameplan.js) so they
  * always agree. Values are worked out for every gameweek left (projections must
  * cover `from` to GW38). Gameweeks within `W.chipPlannerGws` are trusted; a chip
  * whose window runs past them can be held for a double or blank gameweek that

@@ -2,7 +2,7 @@
 // hurt you, and which of yours can win you ground.
 
 import { esc } from '../format.js';
-import { analyseLeague, headToHead } from '../model/rivals.js';
+import { analyseLeague, headToHead, rivalSquad } from '../model/rivals.js';
 import { mySquad } from '../settings.js';
 
 const state = { league: null, rival: null };
@@ -48,7 +48,7 @@ function h2h(ctx, a, my, name) {
   const rival = them.find((r) => r.entry === state.rival) || [...them].reverse().find((r) => r.rank < a.me.rank) || them[0];
   const gws = [];
   for (let g = ctx.projFrom; g <= ctx.projTo; g++) gws.push(g);
-  const h = headToHead({ myIds: my.picks.map((p) => p.element), rivalIds: rv.managers[rival.entry].picks.map((p) => p.element), playersById: ctx.playersById, proj: ctx.proj, gws, W: ctx.W });
+  const h = headToHead({ myIds: my.picks.map((p) => p.element), rivalIds: rivalSquad(rv.managers[rival.entry]).map((p) => p.element), playersById: ctx.playersById, proj: ctx.proj, gws, W: ctx.W });
   const col = (xs) => xs.slice(0, 7).map((x) => `<div>${name(x.id)} <small>${x.xp.toFixed(0)}</small></div>`).join('') || '<div class="muted">None</div>';
   const gap = a.me.total - rival.total;
   return `<section class="card"><h2>Head to head</h2>

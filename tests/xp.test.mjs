@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WEIGHTS } from '../config/weights.js';
+import { fitByPrice, priorFor } from '../js/model/xp.js';
 import {
   poissonAtLeast, expectedConcededDeductions, returnDateFromNews, availability,
   buildModel, projectPlayer,
@@ -111,4 +112,14 @@ test('a goalkeeper earns save points and loses points for goals conceded', () =>
   assert.ok(f.parts.saves > 0.5);
   assert.ok(f.parts.conceded < 0);
   assert.ok(f.parts.cleanSheet > 0.5 && f.parts.cleanSheet < 4);
+});
+
+test('a new player starts from what players at the same price do, not the average', () => {
+  const regs = [50, 60, 70, 80, 100, 120].map((now_cost) => ({ position: 'FWD', now_cost, minutes: 1500, expected_goals: (now_cost / 200) * (1500 / 90) }));
+  const model = { W: { pricePrior: 1 }, prior: { FWD: { xg: 0.4, xa: 0.1, bonus: 0.2, saves: 0, dc: 0 } }, priceFit: { FWD: fitByPrice(regs) } };
+  const at = (now_cost, m = model) => priorFor(m, { position: 'FWD', now_cost }).xg;
+  assert.ok(Math.abs(at(120) - 0.6) < 1e-9);
+  assert.ok(Math.abs(at(50) - 0.25) < 1e-9);
+  assert.equal(at(200), at(120)); // no guessing beyond the dearest regular
+  assert.equal(at(120, { ...model, W: { pricePrior: 0 } }), 0.4);
 });

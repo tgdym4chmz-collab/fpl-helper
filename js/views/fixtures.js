@@ -2,6 +2,7 @@
 // end of the season, rated by FPL's difficulty or by the points model.
 
 import { esc } from '../format.js';
+import { realSquad } from '../model/estimates.js';
 import { blankDoubleSummary, unscheduled, outlookTable, goalsBand, cleanSheetBand } from '../model/fixtures.js';
 
 // What the user has picked on this tab (remembered while the page is open).
@@ -31,7 +32,7 @@ function cell(ctx, slot) {
 
 function myPlayersByTeam(ctx) {
   const counts = new Map();
-  for (const pk of ctx.team?.picks || []) {
+  for (const pk of realSquad(ctx.team).picks) {
     const p = ctx.playersById.get(pk.element);
     if (p) counts.set(p.team, (counts.get(p.team) || 0) + 1);
   }

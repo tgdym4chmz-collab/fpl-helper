@@ -121,7 +121,7 @@ export function mergeLive(liveByGw) {
   return out;
 }
 
-export function trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds = [] }) {
+export function trimTeam({ entry, history, transfers, picks, before = null, picksEvent, leagueIds = [] }) {
   return {
     id: entry.id,
     name: entry.name,
@@ -150,5 +150,7 @@ export function trimTeam({ entry, history, transfers, picks, picksEvent, leagueI
     picks: picks?.picks || [],
     active_chip: picks?.active_chip || null,
     entry_history: picks?.entry_history || null,
+    // After a Free Hit, your real squad is the one from the gameweek before.
+    before: before && { picks: before.picks || [], entry_history: before.entry_history || null },
   };
 }

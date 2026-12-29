@@ -10,6 +10,7 @@
 import { chipStatus, seasonChipPlan, CHIP_LABELS } from './chips.js';
 import { pickLineup, pickCaptains } from './lineup.js';
 import { solvePlan } from './solver.js';
+import { rivalSquad } from './rivals.js';
 
 const playChance = (g) => (!g?.fixtures?.length ? 0 : 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1));
 
@@ -157,10 +158,10 @@ export function starToCover(rivals, squad, W) {
   if (managers.length < 3) return null;
   const mine = new Set(squad.map((p) => p.id));
   const count = new Map();
-  for (const m of managers) for (const p of m.picks) if (!mine.has(p.element)) count.set(p.element, (count.get(p.element) || 0) + 1 + (p.is_captain ? 0.5 : 0));
+  for (const m of managers) for (const p of rivalSquad(m)) if (!mine.has(p.element)) count.set(p.element, (count.get(p.element) || 0) + 1 + (p.is_captain ? 0.5 : 0));
   const top = [...count].sort((a, b) => b[1] - a[1])[0];
   if (!top) return null;
-  const owners = managers.filter((m) => m.picks.some((p) => p.element === top[0])).length;
+  const owners = managers.filter((m) => rivalSquad(m).some((p) => p.element === top[0])).length;
   const captains = managers.filter((m) => m.picks.some((p) => p.element === top[0] && p.is_captain)).length;
   return owners / managers.length >= W.coverOwnership ? { id: top[0], owners, captains, of: managers.length } : null;
 }

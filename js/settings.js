@@ -2,7 +2,7 @@
 // They're saved in this browser only (localStorage), never in the repo, and
 // only apply to the gameweek you set them for: they reset after the deadline.
 
-import { estimateFreeTransfers, squadPrices } from './model/estimates.js';
+import { estimateFreeTransfers, squadPrices, realSquad } from './model/estimates.js';
 
 const KEY = 'fpl-helper-settings';
 
@@ -32,10 +32,11 @@ export function mySquad(ctx) {
   const t = ctx.team;
   const maxFt = 1 + (ctx.bootstrap.rules.max_extra_free_transfers ?? 4);
   const ftEst = estimateFreeTransfers(t.history, t.chips_used, maxFt, ctx.W.hitCost);
-  const prices = squadPrices(t.picks, t.transfers, t.chips_used, ctx.playersById);
-  const bankEst = t.entry_history?.bank ?? t.last_deadline_bank ?? 0;
+  const real = realSquad(t); // not a Free Hit team
+  const prices = squadPrices(real.picks, t.transfers, t.chips_used, ctx.playersById);
+  const bankEst = real.bank;
 
-  let picks = t.picks.map((pk) => ({ ...pk }));
+  let picks = real.picks.map((pk) => ({ ...pk }));
   let bank = s.bank ?? bankEst;
   const sellPrices = new Map([...prices].map(([id, v]) => [id, s.sell?.[id] ?? v.sell]));
   const made = [];

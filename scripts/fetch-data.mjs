@@ -23,7 +23,7 @@ const DATA = path.join(ROOT, 'data');
 const API = 'https://fantasy.premierleague.com/api';
 const RECENT_GWS = 6; // how many finished gameweeks of per-player history to keep
 
-async function getJson(endpoint, tries = 3) {
+async function getJson(endpoint, tries = 4) {
   for (let i = 1; ; i++) {
     try {
       const res = await fetch(`${API}/${endpoint}`, { headers: { 'User-Agent': 'fpl-helper (personal use)' } });
@@ -31,7 +31,8 @@ async function getJson(endpoint, tries = 3) {
       return await res.json();
     } catch (err) {
       if (i >= tries || err.status === 404) throw err; // 404 = doesn't exist, so don't retry
-      await new Promise((r) => setTimeout(r, 2000 * i));
+      // FPL sometimes refuses requests for a moment (403), so wait longer each time: 5s, 20s, 45s.
+      await new Promise((r) => setTimeout(r, 5000 * i * i));
     }
   }
 }
@@ -157,7 +158,10 @@ async function main() {
       // Before your first deadline there are no public picks yet.
       const picksEvent = entry.current_event || null;
       const picks = picksEvent ? await getJson(`entry/${teamId}/event/${picksEvent}/picks/`).catch(() => null) : null;
-      team = trimTeam({ entry, history, transfers, picks, picksEvent, leagueIds: config.leagueIds || [] });
+      // A Free Hit team only lasts a week, so the plan needs the squad from before it. If this
+      // fails, the whole run fails and tries again later: better than advice for the wrong team.
+      const before = picks?.active_chip === 'freehit' && picksEvent > 1 ? await getJson(`entry/${teamId}/event/${picksEvent - 1}/picks/`) : null;
+      team = trimTeam({ entry, history, transfers, picks, before, picksEvent, leagueIds: config.leagueIds || [] });
       if (!team.picks.length) teamStatus = 'no-squad';
     } catch (err) {
       if (err.status !== 404) throw err; // a real problem: fail so it's noticed

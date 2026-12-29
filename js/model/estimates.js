@@ -1,6 +1,6 @@
 // Best estimates of things the public FPL data doesn't show directly:
 // how many free transfers you have, and what each player would sell for.
-// Both can be corrected on the Transfers tab.
+// Both can be corrected in the Planner.
 
 /**
  * Free transfers for the next gameweek, replayed from your history.
@@ -83,4 +83,13 @@ export function squadPrices(picks, transfers, chipsUsed, playersById) {
     out.set(pk.element, { purchase, now: p.now_cost, sell: sellingPrice(purchase, p.now_cost), source });
   }
   return out;
+}
+
+/**
+ * Your real squad and bank, from the latest public picks. After a Free Hit week those
+ * picks are the one-week team, which has gone, so use the squad from the week before.
+ */
+export function realSquad(team) {
+  const from = team?.active_chip === 'freehit' && team.before?.picks?.length ? team.before : team;
+  return { picks: from?.picks || [], bank: from?.entry_history?.bank ?? team?.last_deadline_bank ?? 0 };
 }
