@@ -1,11 +1,12 @@
 // The "Players" tab: every player's predicted points, sortable and filterable,
 // so you can find who to buy without knowing their name first.
 
-import { esc, price, setPieces } from '../format.js';
+import { esc, price } from '../format.js';
 import { marketTrend } from '../model/market.js';
 import { mySquad } from '../settings.js';
 import { teamState } from '../model/season.js';
-import { suspensionText } from '../model/discipline.js';
+import { fixturesView } from './fixtures.js';
+import { shirtSvg } from './kits.js';
 import { loadWatch } from '../watch.js';
 
 const PAGE = 40;
@@ -16,21 +17,21 @@ const COLS = {
   name: { label: 'Player', val: (r) => r.p.web_name, text: true },
   price: { label: 'Price', val: (r) => r.p.now_cost },
   next: { label: 'Next', val: (r) => r.next, show: (r) => r.next.toFixed(1) },
-  xp: { label: 'xP', val: (r) => r.xp, show: (r) => `<b>${r.xp.toFixed(1)}</b>` },
+  xp: { label: 'Points', val: (r) => r.xp, show: (r) => `<b>${r.xp.toFixed(1)}</b>` },
   value: { label: 'Value', val: (r) => r.value, show: (r) => r.value.toFixed(2) },
   form: { label: 'Form', val: (r) => n(r.p.form), show: (r) => r.p.form ?? '–' },
-  own: { label: 'Own', val: (r) => n(r.p.selected_by_percent), show: (r) => `${r.p.selected_by_percent ?? 0}%` },
+  own: { label: 'Owned', val: (r) => n(r.p.selected_by_percent), show: (r) => `${r.p.selected_by_percent ?? 0}%` },
   // Stats view
   starts: { label: 'Starts', val: (r) => r.pStart, show: (r) => `${Math.round(r.pStart * 100)}%` },
   mins: { label: 'Mins', val: (r) => r.minsPerStart, show: (r) => Math.round(r.minsPerStart) },
-  xg: { label: 'xG/90', val: (r) => n(r.p.expected_goals_per_90), show: (r) => n(r.p.expected_goals_per_90).toFixed(2) },
-  xa: { label: 'xA/90', val: (r) => n(r.p.expected_assists_per_90), show: (r) => n(r.p.expected_assists_per_90).toFixed(2) },
-  dc: { label: 'DC/90', val: (r) => n(r.p.defensive_contribution_per_90), show: (r) => n(r.p.defensive_contribution_per_90).toFixed(1) },
+  xg: { label: 'xG', val: (r) => n(r.p.expected_goals_per_90), show: (r) => n(r.p.expected_goals_per_90).toFixed(2) },
+  xa: { label: 'xA', val: (r) => n(r.p.expected_assists_per_90), show: (r) => n(r.p.expected_assists_per_90).toFixed(2) },
+  dc: { label: 'DC', val: (r) => n(r.p.defensive_contribution_per_90), show: (r) => n(r.p.defensive_contribution_per_90).toFixed(1) },
   cards: { label: 'Yellows', val: (r) => n(r.p.yellow_cards), show: (r) => r.p.yellow_cards ?? 0 },
 };
 const VIEWS = {
-  points: ['name', 'price', 'next', 'xp', 'value', 'form', 'own'],
-  stats: ['name', 'starts', 'mins', 'xg', 'xa', 'dc', 'cards'],
+  points: ['name', 'xp', 'next', 'price', 'own', 'form', 'value'],
+  stats: ['name', 'xg', 'xa', 'dc', 'starts', 'mins', 'cards'],
 };
 
 /** Rows for the table, filtered and sorted. Exported for tests. */
@@ -61,58 +62,48 @@ export function playerRows(ctx, opts, mine = new Set()) {
 }
 
 function render(ctx) {
+  const seg = `<div class="seg wide" role="group" aria-label="View">${[['points', 'Predictions'], ['stats', 'Stats'], ['fixtures', 'Fixtures']]
+    .map(([k, l]) => `<button data-view="${k}" aria-pressed="${state.view === k}">${l}</button>`).join('')}</div>`;
+  if (state.view === 'fixtures') return seg + fixturesView.render(ctx);
+
   let mine = new Set();
   if (teamState(ctx.meta, ctx.team) === 'ok') {
     try { mine = new Set(mySquad(ctx).squad.filter(Boolean).map((p) => p.id)); } catch { /* no squad yet */ }
   }
+  const cols = VIEWS[state.view];
+  if (!cols.includes(state.sort)) state.sort = state.view === 'stats' ? 'xg' : 'xp';
   const rows = playerRows(ctx, { ...state, watch: state.watchOnly ? loadWatch() : null }, mine);
   const from = ctx.projFrom;
   const weeksMax = ctx.projTo - from + 1;
   const to = Math.min(from + state.weeks - 1, ctx.projTo);
-  const cols = VIEWS[state.view];
-  if (!cols.includes(state.sort)) state.sort = state.view === 'stats' ? 'starts' : 'xp';
-  const head = cols.map((k) => [k, COLS[k]]).map(([k, c]) => `<th class="${c.text ? '' : 'num'}"><button class="link sort ${state.sort === k ? 'on' : ''}" data-sort="${k}" aria-label="Sort by ${c.label}">${k === 'xp' ? `xP<span class="muted small"> GW${from}${to > from ? `–${to}` : ''}</span>` : c.label}${state.sort === k ? ' ▾' : ''}</button></th>`).join('');
+  const label = (k) => (k === 'xp' ? (to > from ? `GW${from}–${to}` : `GW${from}`) : k === 'next' ? `GW${from}` : COLS[k].label);
+  const head = cols.filter((k) => !(k === 'next' && to === from)).map((k) => `<th class="${COLS[k].text ? '' : 'num'}" ${state.sort === k ? 'aria-sort="descending"' : ''}><button class="sort" data-sort="${k}">${label(k)}${state.sort === k ? ' ▾' : ''}</button></th>`).join('');
   const body = rows.slice(0, state.shown).map((r) => {
     const tr = marketTrend(r.p, ctx.bootstrap.total_players);
-    const arrow = tr.level ? (tr.level.startsWith('up') ? ' <span class="up" title="Price may rise">▲</span>' : ' <span class="down" title="Price may fall">▼</span>') : '';
-    const sp = setPieces(r.p);
-    const ban = suspensionText(r.p, ctx.played?.get(r.p.team) ?? 0);
+    const arrow = tr.level ? (tr.level.startsWith('up') ? ' <span class="pos" title="Price may rise">▲</span>' : ' <span class="neg" title="Price may fall">▼</span>') : '';
     const flag = r.p.status !== 'a' ? ` <span class="badge warn" title="${esc(r.p.news)}">${r.p.chance_of_playing_next_round ?? 0}%</span>` : '';
-    return `<tr class="${r.mine ? 'mine' : ''}">
-      <td><span class="pos pos-${r.p.position}">${r.p.position}</span> <button class="link plink" data-player="${r.p.id}"><b>${esc(r.p.web_name)}</b></button>${r.mine ? ' <span class="badge" title="In your squad">yours</span>' : ''}${flag}${ban ? ` <span title="${esc(ban)}" aria-label="${esc(ban)}">🟨</span>` : ''}
-        <div class="muted small">${esc(r.team?.short_name)}${sp ? ` · 🎯 ${esc(sp)}` : ''}</div></td>
-      ${cols.slice(1).map((k) => `<td class="num">${k === 'price' ? price(r.p.now_cost) + arrow : COLS[k].show(r)}</td>`).join('')}
-    </tr>`;
+    return `<tr class="${r.mine ? 'me' : ''}"><td><button class="who" data-player="${r.p.id}">${shirtSvg(r.team?.short_name, r.p.position)}<span><b>${esc(r.p.web_name)}</b><small>${esc(r.team?.short_name)} · ${r.p.position}</small></span></button>${flag}</td>
+      ${cols.slice(1).filter((k) => !(k === 'next' && to === from)).map((k) => `<td class="num">${k === 'price' ? price(r.p.now_cost) + arrow : COLS[k].show(r)}</td>`).join('')}</tr>`;
   }).join('');
-  return `<section class="card">
-    <h2>Player predictions</h2>
-    <p class="muted small">Expected points (xP) for every player from the site's points model, using fixtures, form, minutes and team news.
-      Tap a column heading to sort. ${state.view === 'points'
-    ? '"Next" is next gameweek only. "Value" is xP per £1m. "Own" is how many managers have them (low = a differential).'
-    : '"Starts" is how likely they are to start when fit (watch for rotation over busy periods). "Mins" is minutes per start. Only players with 270+ minutes are shown. xG and xA are expected goals and assists per 90 minutes. "DC/90" is defensive contributions per 90: defenders get 2 points for 10 in a match, midfielders and forwards for 12.'}</p>
-    <div class="form-grid">
-      <label>Show <select data-pf="view">
-        <option value="points" ${state.view === 'points' ? 'selected' : ''}>Predicted points</option>
-        <option value="stats" ${state.view === 'stats' ? 'selected' : ''}>Minutes and stats</option>
-      </select></label>
-      <label>Position <select data-pf="pos">
-        ${['ALL', 'GKP', 'DEF', 'MID', 'FWD'].map((p) => `<option value="${p}" ${state.pos === p ? 'selected' : ''}>${p === 'ALL' ? 'All' : p}</option>`).join('')}
-      </select></label>
-      <label>Max price (£m) <input type="number" step="0.1" min="3.5" max="16" data-pf="maxPrice" value="${esc(state.maxPrice)}" placeholder="Any"></label>
-      <label>Gameweeks <select data-pf="weeks">
-        ${Array.from({ length: weeksMax }, (_, i) => i + 1).map((n) => `<option value="${n}" ${state.weeks === n ? 'selected' : ''}>${n}</option>`).join('')}
-      </select></label>
-      <label>Search <input type="search" data-pf="search" value="${esc(state.search)}" placeholder="Name or team"></label>
-      <label class="check"><input type="checkbox" data-pf="fitOnly" ${state.fitOnly ? 'checked' : ''}> Hide injured / doubtful</label>
-      <label class="check"><input type="checkbox" data-pf="watchOnly" ${state.watchOnly ? 'checked' : ''}> ★ Watchlist only</label>
+  const opt = (v, l, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
+  return `${seg}<section class="card">
+    <div class="filters">
+      <input type="search" data-pf="search" value="${esc(state.search)}" placeholder="Search player or club" aria-label="Search player or club">
+      <select data-pf="pos" aria-label="Position">${[['ALL', 'All positions'], ['GKP', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']].map(([v, l]) => opt(v, l, state.pos)).join('')}</select>
+      <select data-pf="maxPrice" aria-label="Highest price">${opt('', 'Any price', state.maxPrice)}${[4.5, 5, 5.5, 6, 7, 8, 9, 10, 12].map((v) => opt(v, `Up to £${v}m`, state.maxPrice)).join('')}</select>
+      ${state.view === 'points' ? `<select data-pf="weeks" aria-label="Gameweeks">${Array.from({ length: weeksMax }, (_, i) => opt(i + 1, i ? `Next ${i + 1} GWs` : `GW${from} only`, state.weeks)).join('')}</select>` : ''}
+      <label class="check"><input type="checkbox" data-pf="watchOnly" ${state.watchOnly ? 'checked' : ''}> ★ Watchlist</label>
+      <label class="check"><input type="checkbox" data-pf="fitOnly" ${state.fitOnly ? 'checked' : ''}> Fit only</label>
     </div>
-    <p class="small muted">${rows.length} players match.</p>
-    <div class="grid-wrap"><table class="mini wide players-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    ${rows.length > state.shown ? `<p><button data-act="more">Show ${Math.min(PAGE, rows.length - state.shown)} more</button></p>` : ''}
+    <div class="scroll"><table class="table players"><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length}">No players match. Try fewer filters.</td></tr>`}</tbody></table></div>
+    ${rows.length > state.shown ? `<button class="btn ghost" data-act="more">Show more</button>` : ''}
+    <p class="muted small">${state.view === 'points' ? 'Expected points. Tap a heading to sort, or a player for details. Shaded = in your squad. ▲▼ = price likely to change.' : 'xG and xA are expected goals and assists per 90 minutes. DC is defensive contributions per 90: 10 earns a defender 2 points, 12 anyone else. "Starts" is the chance of starting when fit.'}</p>
   </section>`;
 }
 
 function bind(root, ctx, rerender) {
+  root.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; state.shown = PAGE; rerender(); }));
+  if (state.view === 'fixtures') { fixturesView.bind(root, ctx, rerender); return; }
   const again = (focusKey) => {
     rerender();
     if (focusKey) {
@@ -123,7 +114,7 @@ function bind(root, ctx, rerender) {
   root.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => { state.sort = b.dataset.sort; again(); }));
   root.querySelectorAll('[data-pf]').forEach((el) => {
     const k = el.dataset.pf;
-    const ev = k === 'search' || k === 'maxPrice' ? 'input' : 'change';
+    const ev = k === 'search' ? 'input' : 'change';
     el.addEventListener(ev, () => {
       state[k] = el.type === 'checkbox' ? el.checked : k === 'weeks' ? Number(el.value) : el.value;
       state.shown = PAGE;

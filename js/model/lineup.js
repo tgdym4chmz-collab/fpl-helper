@@ -78,3 +78,17 @@ export function swapLineup(lineup, inId, outId) {
   const bench = lineup.bench.map((p) => (p.id === inId ? outP : p));
   return { ok: true, starters, bench, formation: `${n.DEF}-${n.MID}-${n.FWD}`, total: starters.reduce((a, p) => a + p.xp, 0) };
 }
+
+const gwPlayChance = (g) => (!g || !g.fixtures.length ? 0 : 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1));
+
+/** Score of a 15-player squad (list of player objects) in one gameweek. */
+export function squadScore(players, proj, gw, W) {
+  const items = players.map((p) => {
+    const g = proj.get(p.id)?.gws[gw];
+    return { id: p.id, position: p.position, xp: g?.xp ?? 0, pPlay: gwPlayChance(g) };
+  });
+  const lu = pickLineup(items);
+  const cap = pickCaptains(lu.starters, W.captainRiskAversion).captain;
+  const bench = lu.bench.reduce((a, p) => a + p.xp, 0);
+  return lu.total + cap.xp + W.benchWeight * bench;
+}

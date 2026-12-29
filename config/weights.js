@@ -18,9 +18,15 @@ export const WEIGHTS = {
   // A player with few minutes is pulled towards the average for his position, so
   // one lucky goal doesn't make him look like a superstar. This is how many
   // "pretend average minutes" to add. Bigger = more cautious about small samples.
-  // Backtest (GW6–15, December 2026): 1350 made the 20 top-rated players score
-  // 4.79 on average against 4.43 with 450, with the same overall error.
-  shrinkMinutes: 1350,
+  // Tested on four past seasons (2022/23–2025/26): 900 with the price setting below
+  // was slightly more accurate than any setting without it.
+  shrinkMinutes: 900,
+  // Pull small samples towards what players at the SAME PRICE do (1), or towards the
+  // average for the position (0). Prices say a lot: a £15m forward isn't average.
+  pricePrior: 1,
+  // How much real goals count alongside expected goals (xG). A few players keep
+  // finishing better than their xG. 0 = xG only.
+  finishingWeight: 0.3,
 
   // ---------------------------------------------------------------- Minutes
   // Expected minutes when a player comes off the bench.
@@ -67,7 +73,7 @@ export const WEIGHTS = {
   captainRiskAversion: 1.5,
 
   // ---------------------------------------------------------------- Transfers
-  // How many gameweeks ahead to judge a transfer on (the site shows 1, 3 and 6 too).
+  // How many gameweeks ahead to judge a transfer on (also how many weeks the plan covers).
   decisionHorizon: 6,
   // Later gameweeks are less certain, so they count a little less. 0.85 means
   // next week counts 100%, the week after 85%, then 72%, and so on.
@@ -78,18 +84,22 @@ export const WEIGHTS = {
   savedTransferValue: 1.5,
   // FPL rule: points deducted for each transfer beyond your free ones.
   hitCost: 4,
+  // A hit is a certain loss for an uncertain gain, so the gain must beat it by this much too.
+  hitMargin: 2,
+  // Most points hits to take in one gameweek (1 = at most −4).
+  maxHitsPerWeek: 1,
+  // Small cost per transfer, so the plan doesn't swap players who are nearly identical.
+  moveFriction: 0.4,
+  // If a plan that includes the player most of your mini-league rivals own is within this
+  // many points (over the whole plan) of the best plan, use it. At that distance it's a
+  // coin toss on points, and it stops rivals pulling away when he scores.
+  coverMargin: 2,
+  // ...but only for a player at least this share of your rivals own.
+  coverOwnership: 0.6,
   // Bench points matter a little (they come on when a starter doesn't play).
   benchWeight: 0.1,
-  // Search size: replacements shortlisted per player, and how many top single
-  // moves are combined into pairs. Bigger = more thorough but slower.
-  shortlistPerPlayer: 8,
-  pairPoolSize: 40,
-
-  // ---------------------------------------------------------------- League mode
-  // When "Optimise for" is set to a mini-league, players get up to this much extra
-  // value for decisions: popular players (among your rivals) if you're leading,
-  // differentials if you're chasing. 0.15 = at most 15%, so it only tips close calls.
-  leagueModeWeight: 0.15,
+  // How many players at each price level the solver considers. Bigger = more thorough but slower.
+  solverDepth: 3,
 
   // ---------------------------------------------------------------- Chips
   // The chip planner looks at every gameweek left in the season. Values within this

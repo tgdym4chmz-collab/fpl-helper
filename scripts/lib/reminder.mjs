@@ -1,7 +1,7 @@
 // Deadline reminders: decides when to post, and writes the checklist text.
 // Pure functions (no network), so they can be tested.
 
-import { describeStep } from '../../js/model/plan.js';
+import { CHIP_LABELS } from '../../js/model/chips.js';
 
 const HOUR = 3600 * 1000;
 
@@ -48,78 +48,56 @@ const ukTime = (iso) => new Intl.DateTimeFormat('en-GB', {
   weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
 }).format(new Date(iso));
 const money = (t) => `£${(t / 10).toFixed(1)}m`;
-const plus = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
+const s = (n) => (n === 1 ? '' : 's');
+const list = (xs) => xs.map((p) => `${p.name} (${p.team})`).join(', ');
+
+const CHIP_DO = {
+  freehit: (a) => `Pick the 15 players below for this gameweek only. **Don't make normal transfers**: your own team comes back afterwards, with your ${a.now.ftBefore} free transfer${s(a.now.ftBefore)} saved.`,
+  wildcard: () => 'Change your team to the 15 players below. The transfers are free and permanent.',
+  bboost: () => 'Your four bench players score points too.',
+  '3xc': () => 'Your captain scores triple points.',
+};
 
 /** Markdown checklist for a GitHub issue or comment. */
-
-export function formatAdvice(a, { events = [], siteUrl = '', mention = '', updatedAt = null, heading = '' } = {}) {
+export function formatAdvice(a, { siteUrl = '', mention = '', updatedAt = null, heading = '' } = {}) {
   const L = [];
+  const w = a.now;
+  const wholeTeam = w.chip === 'freehit' || w.chip === 'wildcard';
   if (heading) L.push(heading, '');
-  if (mention) L.push(`@${mention} here's your GW${a.gw} plan. Deadline: **${ukTime(a.deadline)}** (UK time).`, '');
-  else L.push(`Deadline: **${ukTime(a.deadline)}** (UK time).`, '');
+  L.push(`${mention ? `@${mention} here's your GW${a.gw} plan. ` : ''}Deadline: **${ukTime(a.deadline)}** (UK time).`, '');
 
-  // Chips that expire soon go first.
-  for (const c of a.chips.filter((c) => !c.hold && c.stop < 38 && c.stop - a.gw <= 4)) {
-    const ev = events.find((e) => e.id === c.stop);
-    L.push(`> ⏳ **${c.label}** must be played by the **GW${c.stop}** deadline${ev ? ` (${ukTime(ev.deadline_time)})` : ''} or it's lost.`, '');
+  L.push('### What to do');
+  if (w.chip) L.push(`- [ ] **Play your ${CHIP_LABELS[w.chip]}.** ${CHIP_DO[w.chip](a)}`);
+  if (!wholeTeam) {
+    if (w.moves.length) for (const m of w.moves) L.push(`- [ ] Sell **${m.out.name}**, buy **${m.in.name}** (${m.in.team}, ${money(m.in.price)})`);
+    else L.push(`- [ ] **No transfers.** Save your free transfer${s(a.ft)}.`);
+    if (w.hits) L.push(`  - This includes a −${w.hitCost} points hit.`);
   }
+  L.push(`- [ ] Captain **${w.captain.name}**, vice-captain **${w.vice.name}**`, '');
 
-  // 1. Transfers
-  L.push(`### 1. Transfers`, `_Estimated ${a.ft} free transfer${a.ft === 1 ? '' : 's'}, ${money(a.bank)} in the bank._`, '');
-  if (a.transfers.n === 0) {
-    L.push(`**Roll your transfer${a.ft === 1 ? '' : 's'}.** No move gains enough to beat saving it.${a.transfers.bestAlternative ? ` (Best move was ${a.transfers.bestAlternative}.)` : ''}`);
-  } else {
-    for (const m of a.transfers.moves) L.push(`- Sell **${m.outName}**, buy **${m.inName}** (${m.inTeam ? `${m.inTeam}, ` : ''}${money(m.price)})`);
-    L.push('', `Expected gain: **${plus(a.transfers.gain1)}** next gameweek, ${plus(a.transfers.gain3)} over 3, ${plus(a.transfers.gain6)} over 6. ${a.transfers.hits ? `Includes a **−${a.transfers.hitCost}** hit.` : 'No points hit.'}`);
+  L.push(`### Your team (${w.formation}, ${w.xp.toFixed(0)} points expected)`);
+  for (const [pos, label] of [['GKP', 'Goalkeeper'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']]) {
+    L.push(`- **${label}:** ${list(w.starters.filter((p) => p.position === pos))}`);
   }
-  L.push('');
+  L.push(`- **Bench, in order:** ${list(w.bench)}`, '');
 
-  // 2. Lineup
-  const byPos = (pos) => a.lineup.starters.filter((p) => p.position === pos).map((p) => p.name).join(', ');
-  L.push(`### 2. Lineup${a.transfers.n ? ' (after those transfers)' : ''}`,
-    `- **Formation:** ${a.lineup.formation}, projected ${a.lineup.projected.toFixed(1)} pts`,
-    `- **GK:** ${byPos('GKP')}`,
-    `- **DEF:** ${byPos('DEF')}`,
-    `- **MID:** ${byPos('MID')}`,
-    `- **FWD:** ${byPos('FWD')}`,
-    `- **Bench order:** ${a.lineup.bench.map((p, i) => `${i === 0 ? 'GK' : i}. ${p.name}`).join(', ')}`,
-    `- **Captain:** ${a.lineup.captain.name} (${a.lineup.captain.xp.toFixed(1)} pts) · **Vice:** ${a.lineup.vice.name}`,
-    '');
-
-  // 3. Chips
-  L.push('### 3. Chips');
-  const now = a.chips.find((c) => c.gw === a.gw);
-  if (now) L.push(`**Play your ${now.label} this week** (+${now.value.toFixed(1)} pts expected).`);
-  else L.push('No chip this week.');
-  const later = a.chips.filter((c) => c.gw && c.gw !== a.gw).map((c) => `${c.label} → GW${c.gw}`);
-  const held = a.chips.filter((c) => c.hold).map((c) => c.label);
-  if (later.length) L.push(`- Planned: ${later.join(', ')}`);
-  if (held.length) L.push(`- Holding for double or blank gameweeks: ${held.join(', ')}`);
-  L.push('');
-
-  // Looking ahead
-  if (a.ahead?.length) {
-    L.push('### Looking ahead (provisional)');
-    for (const st of a.ahead) L.push(`- GW${st.gw}: ${describeStep(st)}`);
-    L.push('_Re-worked out every time the data updates, so later weeks will change with injuries and form._');
+  if (a.flagged.length) {
+    L.push('### Check before the deadline');
+    for (const f of a.flagged) L.push(`- **${f.name}**: ${f.news}`);
     L.push('');
   }
-
-  // Warnings
-  if (a.flagged.length) {
-    L.push('### ⚠️ Players to watch');
-    for (const f of a.flagged) {
-      const chance = f.chance != null && !/%/.test(f.news || '') ? ` (${f.chance}% chance of playing)` : '';
-      L.push(`- **${f.name}**: ${f.news || 'flagged'}${chance}`);
+  if (a.ahead.length) {
+    L.push('### Next weeks (will change with news)');
+    for (const x of a.ahead) {
+      const what = x.chip === 'freehit' ? 'Free Hit' : [x.chip && CHIP_LABELS[x.chip], x.moves.map((m) => `${m.out.name} → ${m.in.name}`).join(', ') || (x.chip ? '' : 'save the transfer')].filter(Boolean).join(': ');
+      L.push(`- GW${x.gw}: ${what}`);
     }
     L.push('');
   }
-
-  L.push('### Checklist', '- [ ] Transfers', '- [ ] Starting XI and bench order', '- [ ] Captain and vice-captain', `- [ ] Chip${now ? ` (${now.label})` : ': none'}`, '');
   const notes = [];
   if (updatedAt) notes.push(`Data updated ${ukTime(updatedAt)}.`);
-  notes.push('Free transfers and selling prices are estimates. If you\'ve already made transfers this week, enter them on the site for an updated plan.');
-  if (siteUrl) notes.push(`Details and reasons: ${siteUrl}`);
+  notes.push(`Based on an estimated ${a.ft} free transfer${s(a.ft)} and ${money(a.bank)} in the bank. If you've already made changes, enter them on the site for an updated plan.`);
+  if (siteUrl) notes.push(siteUrl);
   L.push(`_${notes.join(' ')}_`);
   return L.join('\n');
 }

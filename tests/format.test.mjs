@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countdown, price, esc } from '../js/format.js';
+import { countdown, price, esc, setPieces } from '../js/format.js';
 
 test('countdown to a deadline', () => {
   const now = new Date('2026-12-17T21:56:00Z');
@@ -15,4 +15,9 @@ test('prices are shown in millions', () => {
 
 test('text from the API cannot inject HTML', () => {
   assert.equal(esc('<b>x</b>'), '&lt;b&gt;x&lt;/b&gt;');
+});
+
+test('set-piece text lists first and second choice duties only', () => {
+  assert.equal(setPieces({ penalties_order: 1, direct_freekicks_order: 3, corners_and_indirect_freekicks_order: 2 }), 'Penalties (1st) · Corners (2nd)');
+  assert.equal(setPieces({ penalties_order: null }), '');
 });

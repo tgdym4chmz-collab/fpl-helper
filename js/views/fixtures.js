@@ -1,11 +1,11 @@
-// The "Fixtures" tab: a colour-coded fixture planner for every team, up to the
+// "Fixtures" on the Players tab: a colour-coded fixture planner for every team, up to the
 // end of the season, rated by FPL's difficulty or by the points model.
 
 import { esc } from '../format.js';
-import { blankDoubleSummary, unscheduled, outlookTable, goalsBand, cleanSheetBand, bestByPeriod } from '../model/fixtures.js';
+import { blankDoubleSummary, unscheduled, outlookTable, goalsBand, cleanSheetBand } from '../model/fixtures.js';
 
 // What the user has picked on this tab (remembered while the page is open).
-const state = { horizon: 6, sort: 'ease', mine: false, rate: 'fdr' };
+const state = { horizon: 6, sort: 'ease', mine: false, rate: 'attack' };
 
 const RATINGS = {
   fdr: { label: 'FPL difficulty', column: 'Ease', band: (m) => m.difficulty, total: (r) => r.ease, fmt: (v) => v,
@@ -55,30 +55,8 @@ function summaryText(ctx, from, to) {
     : '';
   const main = lines.length
     ? `<ul class="small">${lines.join('')}</ul>`
-    : `<p class="small">No blank or double gameweeks in GW${from}–${to}. Every team plays once each week.</p>`;
+    : `<p class="small">No double or blank gameweeks announced yet.</p>`;
   return main + pendingText;
-}
-
-// The rest of the season in 4-week blocks: which teams to own attackers and
-// defenders from, and when that changes.
-function periodsCard(ctx, from, mine) {
-  const periods = bestByPeriod(ctx.model, ctx.fixtures, ctx.bootstrap.teams, from, 38);
-  if (!periods.length) return '';
-  const names = (rows, key) => rows.map((r) => {
-    const n = esc(r.team.short_name);
-    return `<span class="${mine.has(r.team.id) ? 'mine-team' : ''}" title="${r[key].toFixed(1)} ${key === 'goals' ? 'goals' : 'clean sheets'}">${n}</span>`;
-  }).join(', ');
-  const rows = periods.map((p) => `<tr><td>GW${p.from}${p.to > p.from ? `–${p.to}` : ''}</td><td>${names(p.attack, 'goals')}</td><td>${names(p.defence, 'cleanSheets')}</td></tr>`).join('');
-  return `<section class="card">
-      <h2>Teams to target, rest of the season</h2>
-      <div class="grid-wrap"><table class="mini wide">
-        <thead><tr><th>Gameweeks</th><th>Attackers from</th><th>Defenders from</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
-      <p class="muted small">The 3 teams with the most expected goals (attackers) and clean sheets (defenders) in each block, from the points model.
-        <span class="mine-team">Underlined</span> = you own players from them. Use it to time transfers: buy into a team just before its good run.
-        Further ahead is less certain: form and injuries change, and blank or double gameweeks get added.</p>
-    </section>`;
 }
 
 function render(ctx) {
@@ -109,42 +87,17 @@ function render(ctx) {
     })
     .join('');
 
-  return `
-    <section class="card">
-      <h2>Fixture planner: GW${from}–${to}</h2>
-      <div class="controls">
-        <label>Gameweeks
-          <select data-ctl="horizon">
-            ${[3, 6, 8, 12].map((n) => `<option value="${n}" ${state.horizon === n ? 'selected' : ''}>${n}</option>`).join('')}
-            <option value="38" ${state.horizon === 38 ? 'selected' : ''}>Rest of season</option>
-          </select>
-        </label>
-        <label>Rate by
-          <select data-ctl="rate">
-            ${Object.entries(RATINGS).map(([k, v]) => `<option value="${k}" ${state.rate === k ? 'selected' : ''}>${v.label}</option>`).join('')}
-          </select>
-        </label>
-        <label>Sort
-          <select data-ctl="sort">
-            <option value="ease" ${state.sort === 'ease' ? 'selected' : ''}>Easiest run first</option>
-            <option value="name" ${state.sort === 'name' ? 'selected' : ''}>Team name</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" data-ctl="mine" ${state.mine ? 'checked' : ''}> Only my teams</label>
+  const sel = (key, opts) => `<select data-ctl="${key}" aria-label="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(state[key]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<section class="card">
+      <div class="filters">
+        ${sel('rate', [['attack', 'Best for attackers'], ['defence', 'Best for defenders'], ['fdr', 'FPL difficulty']])}
+        ${sel('horizon', [[3, 'Next 3'], [6, 'Next 6'], [10, 'Next 10'], [38, 'Rest of season']])}
+        <label class="check"><input type="checkbox" data-ctl="mine" ${state.mine ? 'checked' : ''}> Only clubs I own</label>
       </div>
-      <div class="grid-wrap">
-        <table class="fx-grid">
-          <thead><tr><th class="team-col">Team</th>${gwHeads.join('')}<th title="${R.help}">${R.column}</th></tr></thead>
-          <tbody>${body}</tbody>
-        </table>
-      </div>
-      <p class="legend">Colours: <span class="fx fdr-1">1</span><span class="fx fdr-2">2</span><span class="fx fdr-3">3</span><span class="fx fdr-4">4</span><span class="fx fdr-5">5</span> (good → bad). CAPITALS = home, lower case = away. Rows shaded purple are teams you own players from, and the number is how many. ${R.help} Tap and hold a fixture for the numbers.</p>
-    </section>
-    ${periodsCard(ctx, from, mine)}
-    <section class="card">
-      <h2>Blank and double gameweeks</h2>
+      <div class="scroll"><table class="fx-grid">
+        <thead><tr><th class="team-col">Club</th>${gwHeads.join('')}<th>${R.column}</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="muted small">Green is good, red is bad. CAPITALS = home. ${R.help}</p>
       ${summaryText(ctx, from, 38)}
-      <p class="muted small">"FPL difficulty" is FPL's own 1–5 rating. "For attackers" and "For defenders" come from this site's points model, which uses each team's real goals and expected goals.</p>
     </section>`;
 }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decideReminder, formatAdvice, marker, readMarker } from '../scripts/lib/reminder.mjs';
+import { adviceFingerprint } from '../js/model/advice.js';
 
 const deadline = '2026-12-19T11:00:00Z';
 const at = (s) => new Date(s);
@@ -37,24 +38,36 @@ test('hidden markers round-trip', () => {
   assert.equal(readMarker('no marker here'), null);
 });
 
-test('checklist text includes transfers, captain, chip warning and players to watch', () => {
-  const advice = {
-    gw: 16, deadline, ft: 2, bank: 18,
-    transfers: { n: 1, hits: 0, hitCost: 0, moves: [{ outName: 'Giles', inName: 'Silva', inTeam: 'BOU', price: 52 }], gain1: 2.1, gain3: 3.3, gain6: 5.7 },
-    lineup: {
-      formation: '3-4-3', projected: 60.7,
-      starters: [{ name: 'Verbruggen', position: 'GKP' }, { name: 'Hill', position: 'DEF' }],
-      bench: [{ name: 'Raya' }, { name: 'Palmer' }],
-      captain: { name: 'Groß', xp: 5.9 }, vice: { name: 'Hill', xp: 5.8 },
-    },
-    chips: [{ name: 'freehit', label: 'Free Hit', start: 2, stop: 19, gw: 17, value: 4.7, hold: false }],
-    flagged: [{ name: 'Calvert-Lewin', news: 'Knock - 75% chance of playing', chance: 75 }],
-  };
-  const text = formatAdvice(advice, { mention: 'someone', events: [{ id: 19, deadline_time: '2027-01-01T18:30:00Z' }] });
+const P = (id, name, position, team = 'BOU', price = 50) => ({ id, name, position, team, price });
+const WEEK = {
+  gw: 18, chip: null, ftBefore: 2, hits: 0, hitCost: 0, xp: 58.2, formation: '3-4-3',
+  moves: [{ out: P(1, 'Giles', 'DEF'), in: P(2, 'Silva', 'DEF', 'BOU', 52) }],
+  starters: [P(3, 'Verbruggen', 'GKP'), P(2, 'Silva', 'DEF'), P(5, 'Haaland', 'FWD', 'MCI', 159)],
+  bench: [P(6, 'Raya', 'GKP')], captain: P(5, 'Haaland', 'FWD'), vice: P(2, 'Silva', 'DEF'),
+};
+const ADVICE = { gw: 18, deadline, ft: 2, bank: 18, now: WEEK, ahead: [{ ...WEEK, gw: 19, chip: 'freehit' }, { ...WEEK, gw: 20, moves: [] }], chips: [],
+  flagged: [{ name: 'Calvert-Lewin', news: 'Knock - 75% chance of playing' }] };
+
+test('checklist text: transfers, captain, warnings and the weeks ahead', () => {
+  const text = formatAdvice(ADVICE, { mention: 'someone' });
   assert.match(text, /Sell \*\*Giles\*\*, buy \*\*Silva\*\* \(BOU, £5\.2m\)/);
-  assert.match(text, /\*\*Captain:\*\* Groß/);
-  assert.match(text, /Free Hit\*\* must be played by the \*\*GW19\*\* deadline \(Fri 1 Jan, 18:30\)/);
-  assert.match(text, /Planned: Free Hit → GW17/);
+  assert.match(text, /Captain \*\*Haaland\*\*/);
   assert.match(text, /Calvert-Lewin/);
-  assert.doesNotMatch(text, /75% chance of playing \(75%/);
+  assert.match(text, /GW19: Free Hit\n/);
+  assert.match(text, /GW20: save the transfer/);
+});
+
+test('a Free Hit week never tells you to make transfers too, and lists the whole team', () => {
+  const text = formatAdvice({ ...ADVICE, now: { ...WEEK, chip: 'freehit' } });
+  assert.match(text, /Play your Free Hit/);
+  assert.match(text, /Don't make normal transfers/);
+  assert.doesNotMatch(text, /Sell \*\*/);
+  for (const p of [...WEEK.starters, ...WEEK.bench]) assert.ok(text.includes(p.name), p.name);
+});
+
+test('the fingerprint changes when the chip, captain or team changes', () => {
+  const a = adviceFingerprint(ADVICE);
+  assert.notEqual(a, adviceFingerprint({ ...ADVICE, now: { ...WEEK, chip: 'freehit' } }));
+  assert.notEqual(a, adviceFingerprint({ ...ADVICE, now: { ...WEEK, captain: WEEK.vice } }));
+  assert.equal(a, adviceFingerprint({ ...ADVICE, bank: 99 }));
 });

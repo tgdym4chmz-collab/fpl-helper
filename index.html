@@ -2,44 +2,37 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FPL Helper</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#37003c">
+  <meta name="theme-color" content="#0b1122">
+  <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="FPL Helper">
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-inner">
-      <h1>FPL Helper</h1>
-      <div class="status">
-        <div id="deadline" class="deadline" aria-live="polite">Loading…</div>
-        <div id="updated" class="updated"></div>
-      </div>
-    </div>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#home" data-tab="home">Home</a>
-      <a href="#squad" data-tab="squad">Squad</a>
-      <a href="#fixtures" data-tab="fixtures">Fixtures</a>
-      <a href="#lineup" data-tab="lineup">Lineup</a>
-      <a href="#transfers" data-tab="transfers">Transfers</a>
-      <a href="#players" data-tab="players">Players</a>
-      <a href="#chips" data-tab="chips">Chips</a>
-      <a href="#rivals" data-tab="rivals">Rivals</a>
-    </nav>
+    <a class="logo" href="#team">FPL<span>Helper</span></a>
+    <div id="deadline" class="deadline">Loading…</div>
   </header>
 
-  <div id="squad-note" class="squad-note" hidden></div>
   <main id="view" class="view"></main>
 
   <footer class="footer">
-    Personal, non-commercial helper using public FPL data. Not affiliated with the Premier League.
+    <span id="updated"></span> Expected points are averages, not promises: any single week is mostly luck.
+    Personal, non-commercial, and not affiliated with the Premier League.
   </footer>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#team" data-tab="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 2-7 2-8 0Z"/></svg>My team</a>
+    <a href="#planner" data-tab="planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/></svg>Planner</a>
+    <a href="#players" data-tab="players"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Players</a>
+    <a href="#leagues" data-tab="leagues"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 6 4 6M17 5h4c0 4-2 6-4 6M12 14v4M8 21h8M9 18h6"/></svg>Leagues</a>
+  </nav>
 
   <script type="module" src="js/app.js"></script>
 </body>

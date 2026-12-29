@@ -6,6 +6,7 @@ import { esc, price, setPieces, ukDateTime } from '../format.js';
 import { marketTrend, TREND_TEXT } from '../model/market.js';
 import { suspensionText } from '../model/discipline.js';
 import { nextFixtureText } from './pitch.js';
+import { shirtSvg } from './kits.js';
 import { loadWatch, toggleWatch } from '../watch.js';
 
 /** Last few gameweeks for a player from recent.json, as objects. */
@@ -39,10 +40,10 @@ export function profileHtml(ctx, id) {
 
   return `
     <div class="profile-head">
-      <span class="pos pos-${p.position}">${p.position}</span>
-      <h2 id="profile-title">${esc(p.first_name)} ${esc(p.second_name)}</h2>
+      ${shirtSvg(team?.short_name, p.position)}
+      <h2 id="profile-title">${esc(p.web_name)}</h2>
       <button class="watch-btn" data-watch="${p.id}" aria-pressed="${loadWatch().has(p.id)}">${loadWatch().has(p.id) ? '★ On your watchlist' : '☆ Add to watchlist'}</button>
-      <div class="muted">${esc(team?.name)} · ${price(p.now_cost)}${p.cost_change_start ? ` (${p.cost_change_start > 0 ? '+' : '−'}£${Math.abs(p.cost_change_start / 10).toFixed(1)}m this season)` : ''} · owned by ${p.selected_by_percent}%</div>
+      <div class="muted">${esc(team?.name)} · ${p.position} · ${price(p.now_cost)}${p.cost_change_start ? ` (${p.cost_change_start > 0 ? '+' : '−'}£${Math.abs(p.cost_change_start / 10).toFixed(1)}m this season)` : ''} · owned by ${p.selected_by_percent}%</div>
     </div>
     ${p.news ? `<p class="news">${esc(p.news)}${p.news_added ? ` <span class="muted small">(${esc(ukDateTime(p.news_added))})</span>` : ''}</p>` : ''}
     ${ban ? `<p class="news">🟨 ${esc(ban)}</p>` : ''}
@@ -50,13 +51,13 @@ export function profileHtml(ctx, id) {
     ${sp ? `<p class="small">🎯 ${esc(sp)}</p>` : ''}
 
     <h3>Next ${gws.length} gameweeks <span class="muted small">(${total.toFixed(1)} xP)</span></h3>
-    <div class="grid-wrap"><table class="mini wide"><thead><tr>${gws.map((g) => `<th class="num">GW${g}</th>`).join('')}</tr></thead>
+    <div class="scroll"><table class="table"><thead><tr>${gws.map((g) => `<th class="num">GW${g}</th>`).join('')}</tr></thead>
       <tbody><tr>${gws.map((g) => `<td class="num">${esc(nextFixtureText(ctx, id, g))}</td>`).join('')}</tr>
       <tr>${gws.map((g) => `<td class="num"><b>${(pr?.gws[g]?.xp ?? 0).toFixed(1)}</b></td>`).join('')}</tr></tbody></table></div>
     <p class="muted small">Capitals = home. Starts ${Math.round((pr?.mins?.pStart ?? 0) * 100)}% of matches when fit, about ${Math.round(pr?.mins?.minsPerStart ?? 0)} minutes a start.</p>
 
     ${rec.length ? `<h3>Last ${rec.length} gameweeks</h3>${bars(rec)}
-    <div class="grid-wrap"><table class="mini wide"><thead><tr><th>GW</th><th class="num">Mins</th><th class="num">Pts</th><th class="num">xG</th><th class="num">xA</th><th class="num">DC</th><th class="num">Bonus</th></tr></thead>
+    <div class="scroll"><table class="table"><thead><tr><th>GW</th><th class="num">Mins</th><th class="num">Pts</th><th class="num">xG</th><th class="num">xA</th><th class="num">DC</th><th class="num">Bonus</th></tr></thead>
       <tbody>${rec.slice().reverse().map((r) => `<tr><td>${r.gw}</td><td class="num">${r.minutes}</td><td class="num"><b>${r.points}</b></td><td class="num">${n(r.xg)}</td><td class="num">${n(r.xa)}</td><td class="num">${r.dc ?? 0}</td><td class="num">${r.bonus}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
     <h3>Season so far</h3>

@@ -7,7 +7,7 @@ import { pickLineup, pickCaptains } from '../model/lineup.js';
 import { teamState } from '../model/season.js';
 
 const NEXT_SEASON_STEPS = `
-  <ol class="steps">
+  <ol class="plain">
     <li>When the new FPL game opens (usually July), sign in on the FPL website or app and
       <b>register your team</b>. You don't need to pick a squad yet: this site will suggest one.</li>
     <li>Find your <b>new team ID</b> (it changes every season): open <i>Points</i> on the FPL website
@@ -53,7 +53,7 @@ export function teamNotice(ctx) {
       Update it to get advice for your team.</p>${NEXT_SEASON_STEPS}`,
     'not-found': `<p>The FPL site doesn't recognise team ID <b>${esc(ctx.meta.teamId)}</b>. Check <code>teamId</code> in <code>config/team.json</code>.</p>`,
     'no-squad': `<p>Your team is set up, but its squad isn't public until your first deadline has passed.
-      Until then, here's a suggested starting squad. After the deadline, the other tabs fill in automatically.</p>`,
+      Until then, here's a suggested starting squad. After the deadline, the other pages fill in automatically.</p>`,
   }[state];
   return msg ? `<section class="card notice"><h2>${state === 'no-squad' ? 'Before your first deadline' : 'Your team'}</h2>${msg}</section>` : '';
 }
@@ -97,7 +97,7 @@ export function squadBuilderView(ctx) {
         <div><span>Left in bank</span><b>${price(budget - squad.cost)}</b></div>
         <div><span>Formation</span><b>${esc(squad.formation)}</b></div>
       </div>
-      <div class="grid-wrap"><table class="mini wide">
+      <div class="scroll"><table class="table">
         <thead><tr><th>Player</th><th class="num">Price</th><th class="num">GW${gw}</th><th class="num">GW${gws[0]}–${gws[gws.length - 1]}</th></tr></thead>
         <tbody>${rec.starters.map(row).join('')}<tr><td colspan="4" class="muted small">Bench (in order)</td></tr>${rec.bench.map(row).join('')}</tbody>
       </table></div>

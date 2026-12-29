@@ -1,5 +1,4 @@
-import { pickLineup, pickCaptains } from './lineup.js';
-import { squadScore } from './transfers.js';
+import { pickLineup, pickCaptains, squadScore } from './lineup.js';
 import { bestSquad } from './optimise.js';
 
 // Chip rules. The chip list (names and which gameweeks each copy can be played in)

@@ -38,6 +38,11 @@ jobs:
           else
             node scripts/fetch-data.mjs --if-due
           fi
+      - name: Work out the plan
+        # Solves this week's transfers, chips and captain, and saves data/plan.json.
+        # If it fails, the data is still saved and the website works the plan out itself.
+        continue-on-error: true
+        run: node scripts/build-plan.mjs
       - name: Deadline reminder
         # Posts or updates the GitHub issue with this week's checklist (see scripts/reminder.mjs).
         # If it fails, the data is still saved.

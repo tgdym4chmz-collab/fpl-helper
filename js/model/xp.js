@@ -115,6 +115,17 @@ export function buildModel({ bootstrap, fixtures, recent, lastSeason = null }, W
     };
   }
 
+  // ---- What players at a given price usually produce (per 90). FPL's prices are a good
+  // summary of how good a player is, so a £15m forward is steadied towards what £15m
+  // forwards do, not towards the average forward.
+  const priceFit = {};
+  if (W.pricePrior) {
+    for (const pos of POS_KEYS) {
+      const regs = bootstrap.players.filter((p) => p.position === pos && p.minutes >= 450 && p.now_cost);
+      if (regs.length >= 10) priceFit[pos] = fitByPrice(regs);
+    }
+  }
+
   // ---- Matches each team played in the recent window (for "how often does he start lately?").
   const recentGws = new Set(recent.gameweeks);
   const recentMatches = new Map(teams.map((id) => [id, 0]));
@@ -126,13 +137,44 @@ export function buildModel({ bootstrap, fixtures, recent, lastSeason = null }, W
   const fieldIndex = Object.fromEntries(recent.fields.map((f, i) => [f, i]));
 
   const deadlines = new Map(bootstrap.events.map((e) => [e.id, e.deadline_time]));
-  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, recent, recentMatches, fieldIndex, deadlines, last };
+  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, priceFit, recent, recentMatches, fieldIndex, deadlines, last };
+}
+
+const PRICE_STATS = { xg: 'expected_goals', xa: 'expected_assists', bonus: 'bonus', saves: 'saves', dc: 'defensive_contribution' };
+
+/** A straight line of per-90 output against price for each stat, weighted by minutes. */
+export function fitByPrice(players) {
+  const w = players.reduce((a, p) => a + p.minutes, 0);
+  const mx = players.reduce((a, p) => a + p.minutes * p.now_cost, 0) / w;
+  const sxx = players.reduce((a, p) => a + p.minutes * (p.now_cost - mx) ** 2, 0);
+  const out = { lo: Math.min(...players.map((p) => p.now_cost)), hi: Math.max(...players.map((p) => p.now_cost)) };
+  for (const [key, field] of Object.entries(PRICE_STATS)) {
+    const rate = (p) => ((p[field] || 0) / p.minutes) * 90;
+    const my = players.reduce((a, p) => a + p.minutes * rate(p), 0) / w;
+    const sxy = players.reduce((a, p) => a + p.minutes * (p.now_cost - mx) * (rate(p) - my), 0);
+    out[key] = { mean: my, slope: sxx ? sxy / sxx : 0, mx };
+  }
+  return out;
+}
+
+/** The starting guess for a player's rates: the average for his position, moved towards his price. */
+export function priorFor(model, p) {
+  const pr = model.prior[p.position];
+  const fit = model.priceFit?.[p.position];
+  if (!fit || !p.now_cost) return pr;
+  const cost = clamp(p.now_cost, fit.lo, fit.hi);
+  const out = { ...pr };
+  for (const key of Object.keys(PRICE_STATS)) {
+    const guess = Math.max(0, fit[key].mean + fit[key].slope * (cost - fit[key].mx));
+    out[key] = pr[key] + model.W.pricePrior * (guess - pr[key]);
+  }
+  return out;
 }
 
 /** The player's per-90 rates, blending season and recent form, steadied for small samples. */
 export function playerRates(model, p) {
-  const { W, prior, recent, fieldIndex: F } = model;
-  let pr = prior[p.position];
+  const { W, recent, fieldIndex: F } = model;
+  let pr = priorFor(model, p);
   let priorMinutes = W.shrinkMinutes;
   // With last season's numbers for him, start from those instead of a typical player's.
   const ls = model.last?.players?.[p.code];
@@ -155,8 +197,11 @@ export function playerRates(model, p) {
     const rec = shrink(recentTotal, rMin, season, W.shrinkMinutes); // recent is steadied towards his season rate
     return W.recentFormWeight * rec + (1 - W.recentFormWeight) * season;
   };
+  // Real goals count a little alongside xG: a few players finish better than average.
+  const gw = p.goals_scored == null ? 0 : (W.finishingWeight ?? 0);
+  const goalsish = (1 - gw) * (p.expected_goals || 0) + gw * (p.goals_scored || 0);
   return {
-    xg: blend(p.expected_goals || 0, sum('xg'), pr.xg),
+    xg: blend(goalsish, sum('xg'), pr.xg),
     xa: blend(p.expected_assists || 0, sum('xa'), pr.xa),
     dc: blend(p.defensive_contribution || 0, sum('dc'), pr.dc),
     bonus: blend(p.bonus || 0, sum('bonus'), pr.bonus),

@@ -12,8 +12,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { WEIGHTS } from '../config/weights.js';
-import { weeklyAdvice, adviceFingerprint } from '../js/model/advice.js';
+import { adviceFromPlan, adviceFingerprint } from '../js/model/advice.js';
 import { seasonLabel } from '../js/model/season.js';
 import { decideReminder, formatAdvice, marker, readMarker } from './lib/reminder.mjs';
 
@@ -40,14 +39,13 @@ async function gh(method, endpoint, body) {
 }
 
 async function main() {
-  const [bootstrap, fixtures, recent, meta, config] = await Promise.all([
-    readJson('data/bootstrap.json'), readJson('data/fixtures.json'), readJson('data/recent.json'),
-    readJson('data/meta.json'), readJson('config/team.json'),
+  const [bootstrap, meta, config] = await Promise.all([
+    readJson('data/bootstrap.json'), readJson('data/meta.json'), readJson('config/team.json'),
   ]);
   const team = await readJson('data/team.json').catch(() => null);
-  const lastSeason = await readJson('data/last-season.json').catch(() => null);
-  const advice = weeklyAdvice({ bootstrap, fixtures, recent, team, lastSeason }, WEIGHTS, { aheadWeeks: 4 });
-  if (!advice) { console.log('No upcoming deadline, or no squad yet: nothing to do.'); return; }
+  const plan = await readJson('data/plan.json').catch(() => null); // made by scripts/build-plan.mjs
+  const advice = adviceFromPlan(plan, { bootstrap, team });
+  if (!advice) { console.log('No upcoming deadline, or no plan yet: nothing to do.'); return; }
   const season = seasonLabel(bootstrap.events);
   const fp = adviceFingerprint(advice);
   const opts = { events: bootstrap.events, siteUrl: config.siteUrl, mention: config.notifyGithubUser, updatedAt: meta.updatedAt };

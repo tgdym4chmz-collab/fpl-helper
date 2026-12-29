@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WEIGHTS } from '../config/weights.js';
 import { seasonLabel, isSeasonComplete, seasonPhase, teamState, buildArchive } from '../js/model/season.js';
 import { buildModel, projectPlayer, minutesProfile, priceStartGuess } from '../js/model/xp.js';
-import { weeklyAdvice } from '../js/model/advice.js';
+import { adviceFromPlan } from '../js/model/advice.js';
 
 const ev = (id, o = {}) => ({ id, deadline_time: `2027-0${id < 9 ? 8 : 9}-${String(10 + id).padStart(2, '0')}T10:00:00Z`, finished: false, is_current: false, is_next: false, data_checked: false, ...o });
 
@@ -37,7 +37,7 @@ test('team state explains why there is no squad', () => {
 
 test('weekly advice (and so the reminder) does nothing before there is a squad', () => {
   const bootstrap = { events: [ev(1, { is_next: true })], players: [], teams: [], rules: {} };
-  assert.equal(weeklyAdvice({ bootstrap, fixtures: [], recent: {}, team: { picks: [] } }, WEIGHTS), null);
+  assert.equal(adviceFromPlan(null, { bootstrap, team: { picks: [] } }), null);
 });
 
 // ---- A tiny league at the start of a new season: nobody has played yet.

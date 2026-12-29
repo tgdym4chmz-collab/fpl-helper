@@ -1,5 +1,5 @@
-// Gameweek review on Home: "GW16 so far" while a gameweek is being played, then
-// "GW16 review" with lessons once it's finished, plus a look back at recent weeks.
+// Gameweek review on My team: "GW16 so far" while a gameweek is being played, then
+// "GW16 review" with lessons once it's finished.
 
 import { esc, timeAgo } from '../format.js';
 import { reviewGameweek, gameweekLessons, applyAutoSubs, provisionalBonus } from '../model/review.js';
@@ -153,38 +153,12 @@ export function reviewCard(ctx) {
       ${finished ? `<div><span>Expected</span><b>${r.expected.toFixed(0)}</b></div>` : `<div><span>Likely final</span><b>~${r.projected.toFixed(0)}</b></div>`}
     </div>
     ${headline}
-    ${ctx.team?.entry_history?.event === gw && !r.autoSubs.length && Math.abs(ctx.team.entry_history.points - (r.actual + r.hitCost)) >= 1 && !team.picks.some((p) => r.facts.provOf(p.element))
-      ? `<p class="muted small">FPL's own figure for you at the last update was ${ctx.team.entry_history.points}${r.hitCost ? ' before hits' : ''}; small differences come from FPL updating player scores and your total at slightly different times.</p>` : ''}
-    ${lessons.length ? `<h3>${finished ? 'Lessons' : 'So far'}</h3><ul class="lessons">${lessons.map((l) => `<li class="${l.tone}">${tone[l.tone]} ${esc(l.text)}</li>`).join('')}</ul>` : ''}
+    ${lessons.length ? `<h3>${finished ? 'Lessons' : 'So far'}</h3><ul class="lessons">${lessons.slice(0, 4).map((l) => `<li class="${l.tone}">${tone[l.tone]} ${esc(l.text)}</li>`).join('')}</ul>` : ''}
     ${leagueLive(ctx, gw, r.facts, r, r.xpOf, finished)}
-    <details ${finished ? '' : 'open'}><summary class="small">Your players: expected v actual</summary>
-      <div class="grid-wrap"><table class="mini wide"><thead><tr><th>Player</th><th></th><th class="num">Expected</th><th class="num">Points</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted small">✅ played · 🔴 playing · ⏳ to play. "Expected" is what the site predicted before the deadline. Captain's points shown doubled.
-        ${r.hitCost ? `Includes −${r.hitCost} for hits. ` : ''}From the data update ${esc(timeAgo(ctx.meta.updatedAt))}: updates come every few hours, not minute by minute. * = provisional bonus worked out from the match's BPS, before FPL confirms it. Automatic substitutions are shown as they stand.</p>
+    <details class="more"><summary>Player by player</summary>
+      <div class="scroll"><table class="table"><thead><tr><th>Player</th><th></th><th class="num">Expected</th><th class="num">Points</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted small">✅ played · 🔴 playing · ⏳ to play. "Expected" was predicted before the deadline. ${r.hitCost ? `Your total includes −${r.hitCost} for hits. ` : ''}* = bonus not yet confirmed by FPL.</p>
     </details>
   </section>`;
 }
 
-/** A look back at recent gameweeks you have records for. */
-export function recentWeeksCard(ctx) {
-  const rec = ctx.myGws?.season === ctx.season ? ctx.myGws.gws : null;
-  if (!rec) return '';
-  const done = new Set(ctx.bootstrap.events.filter((e) => e.finished).map((e) => e.id));
-  const gws = Object.keys(rec).map(Number).filter((g) => done.has(g) && predictionsFor(ctx, g)).sort((a, b) => b - a);
-  const rows = gws.map((g) => ({ g, r: buildReview(ctx, g, rec[g]) })).filter((x) => x.r);
-  if (rows.length < 2) return '';
-  const name = (id) => esc(ctx.playersById.get(id)?.web_name ?? '?');
-  const sign = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(0)}`;
-  const luck = rows.reduce((a, x) => a + (x.r.actualBeforeHits - x.r.expected), 0);
-  const lineup = rows.reduce((a, x) => a - x.r.site.diff, 0);
-  return `<section class="card">
-    <h2>Recent weeks</h2>
-    <div class="grid-wrap"><table class="mini wide">
-      <thead><tr><th>GW</th><th class="num">Points</th><th class="num">Expected</th><th class="num" title="Your lineup and captain against the site's, in points">Your picks v site</th><th>Captain</th><th class="num">Bench</th></tr></thead>
-      <tbody>${rows.map(({ g, r }) => `<tr><td>${g}</td><td class="num"><b>${r.actual}</b></td><td class="num">${r.expected.toFixed(0)}</td>
-        <td class="num ${-r.site.diff >= 0 ? 'up' : 'down'}">${sign(-r.site.diff)}</td><td>${name(r.captain?.id)} ${r.captain?.pts ?? ''}</td><td class="num">${r.bench.points}</td></tr>`).join('')}</tbody>
-    </table></div>
-    <p class="small">Over these ${rows.length} weeks: luck ${sign(luck)} points (players scoring above or below expectations), your own lineup and captain choices ${sign(lineup)} against the site's.</p>
-    <p class="muted small">Luck evens out over a season; lineup choices are the part you control.</p>
-  </section>`;
-}
