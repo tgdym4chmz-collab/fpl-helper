@@ -168,18 +168,25 @@ players many managers own (`crowdTrust`). None improved predictions.
 the deadline, and compares that with what happened. Results are in
 [docs/model-accuracy.md](docs/model-accuracy.md), updated monthly.
 
-Tested on four past seasons in December 2026 (no chips, following the transfer advice
-every week), in points per gameweek:
+### Does following the advice pay off?
 
-| Approach | Points |
+A one-off test in December 2026 (the test code isn't in this repo) had the planner manage teams through four
+past seasons, with real prices, the budget, saved transfers and points hits, but no chips. Each season was
+played from four different starting teams. Some gameweeks and injury flags are missing from the old data.
+
+| Approach | Points per gameweek |
 |---|---|
-| Never making a transfer | 48.7 |
-| The site's earlier transfer search | 59.3 |
-| The planner described below | 60.1 |
+| Never making a transfer | 48.6 |
+| Following the planner | 61.4 |
 
-The planner's lead over the earlier search is small enough to be luck. Its main benefits are that it
-plans chips and transfers together and can find moves that need several swaps to pay for them. A
-single gameweek is mostly luck whatever you use.
+- "Never making a transfer" is a low bar, because injured players are never replaced. This doesn't show
+  the planner beats a good manager.
+- Points hits made no clear difference: never taking one scored 0.2 a week more, give or take 0.3.
+- Changing the planner's settings (how far ahead it looks, the value of a saved transfer, bench weight)
+  made no clear difference either. Two looked better at first, but not when retested on new starting
+  teams, so the settings were left alone.
+
+A single gameweek is mostly luck whatever you use.
 
 ## How the plan is made
 

@@ -83,7 +83,7 @@ function hero(ctx, my, res, own) {
       ${chipDone ? '<button class="link" data-act="chip-undo">Undo</button>' : `<button class="btn" data-act="chip-done">I've done this</button>${isFh ? ' <a class="link" href="#check">I picked a different team</a>' : ''}`}</div></li>`);
   }
   if (!isFh) {
-    const hit = w.hits ? `<p class="warn-text">This includes a −${w.hitCost} points hit. The expected gain is bigger, even after a safety margin.</p>` : '';
+    const hit = w.hits ? `<p class="warn-text">This includes a −${w.hitCost} points hit. The site expects to gain more than that back. In tests on past seasons hits made little difference overall, so it's fine to skip it.</p>` : '';
     if (w.moves.length && w.chip !== 'wildcard') {
       steps.push(`<li class="step"><span class="step-n">${steps.length + 1}</span><div><h3>Make ${w.moves.length === 1 ? 'this transfer' : `these ${w.moves.length} transfers`}</h3>
         ${w.moves.map((m) => moveRow(ctx, m, w.gw)).join('')}${hit}
