@@ -3,6 +3,7 @@
 
 import { esc, price } from '../format.js';
 import { mySquad, loadSettings, saveSettings } from '../settings.js';
+import { loadOverrides, saveOverrides } from '../overrides.js';
 import { runCheck, currentPlan } from '../planner.js';
 import { matchTeam, teamProblem, asPicked, averageWeek, SHAPE } from '../model/teamcheck.js';
 import { lineupFor } from '../model/gameplan.js';
@@ -26,7 +27,7 @@ function legal(ctx, t) {
 
 function start(ctx, t, long, rerender) {
   const ids = [...t.starters, ...t.bench];
-  const key = `${[...ids].sort().join()}|${long}`;
+  const key = JSON.stringify([[...ids].sort(), long, ctx.meta.updatedAt, ctx.overrides?.players]);
   if (state.key === key) return;
   Object.assign(state, { key, result: null, error: '' });
   runCheck(ctx, ids, long ? ctx.projTo : ctx.projFrom).then((r) => { if (state.key === key) { state.result = r; rerender(); } }, (err) => { state.error = err.message; rerender(); });
@@ -61,7 +62,9 @@ function resultCard(ctx, t, long, isFh) {
   const pts = (x) => `${x.toFixed(1)}`;
   const swaps = r.swaps.map((s, i) => `<details class="more" ${i === r.swaps.length - 1 ? 'open' : ''}><summary>${s.moves.length === 1 ? 'Best single change' : `Best ${s.moves.length} changes`} <span class="muted">${pts(s.xp)} points</span> <span class="pos">+${pts(s.xp - r.lineup.xp)}</span></summary>
     ${s.moves.map((m) => moveRow(ctx, m, gw, long ? undefined : 1)).join('')}<p class="row"><button class="btn" data-apply="${i}">Try ${s.moves.length === 1 ? 'this change' : 'these changes'}</button></p></details>`).join('');
-  const unsure = picked.starters.filter((id) => { const p = ctx.playersById.get(id); return p.status !== 'a' || (ctx.proj.get(id)?.mins?.pStart ?? 1) < ctx.W.rotationRiskBelow; });
+  const unsure = picked.starters.filter((id) => { const p = ctx.playersById.get(id); return p.status !== 'a' || (!p.willStart && (ctx.proj.get(id)?.mins?.pStart ?? 1) < ctx.W.rotationRiskBelow); });
+
+  const told = [...t.starters, ...t.bench].filter((id) => ctx.playersById.get(id)?.willStart);
 
   const undo = t.before ? `<p class="note card">Changes made here: ${t.tried?.length ? t.tried.map((m) => `${nm(ctx, m.out)} → <b>${nm(ctx, m.in)}</b>`).join(', ') : 'line-up only'}. Make them in the FPL app too if you like them. <button class="link" data-act="undo">Undo all</button></p>` : '';
 
@@ -70,7 +73,11 @@ function resultCard(ctx, t, long, isFh) {
       <div class="bar-bg big"><span style="width:${Math.round(share * 100)}%"></span></div>
       <p>${verdict(share)}</p>
       ${free.length ? `<div class="why"><b>Free to do now:</b> ${free.join('. ')}. That takes you to <b>${pts(r.lineup.xp)}</b>. <button class="link" data-apply="-1">Do it</button></div>` : ''}
-      ${unsure.length ? `<div class="why"><b>Might not start:</b> ${unsure.map((id) => { const p = ctx.playersById.get(id); return `${nm(ctx, id)} (${p.status !== 'a' ? esc(p.news || 'doubtful') : `starts about ${Math.round((ctx.proj.get(id)?.mins?.pStart ?? 0) * 10)} in 10`})`; }).join(', ')}.</div>` : ''}
+      ${unsure.length ? `<div class="why"><b>Might not start</b>${unsure.map((id) => {
+    const p = ctx.playersById.get(id); const pr = ctx.proj.get(id);
+    return `<p><b>${nm(ctx, id)}</b>: ${p.status !== 'a' ? esc(p.news || 'doubtful') : `${Math.round((pr?.mins?.pStart ?? 0) * 100)}% chance of starting`}. Worth ${pts(pr?.ifStarts ?? 0)} points in GW${gw} with a start. <button class="link" data-starts="${id}">I think ${nm(ctx, id)} starts</button></p>`; }).join('')}
+        <p class="muted small">If someone doesn't play at all, your first suitable sub comes on instead.</p></div>` : ''}
+      ${told.length ? `<p class="muted small">Counting as certain starters, on your say: ${told.map((id) => `${nm(ctx, id)} <button class="link" data-unstart="${id}">Undo</button>`).join(', ')}</p>` : ''}
     </section>
     <section class="card"><h2>${isFh && !long ? 'Changes worth making' : 'Best transfers for this team'}</h2>
       ${swaps || '<p>No change would add enough to be worth it.</p>'}
@@ -146,6 +153,16 @@ function bind(root, ctx, rerender) {
     const picks = [...mySquad(ctx).picks].sort((a, b) => a.position - b.position);
     t.starters = picks.slice(0, 11).map((p) => p.element); t.bench = picks.slice(11).map((p) => p.element); t.captain = null; delete t.before; delete t.tried;
   }));
+  // "I think X starts": your team news beats the site's estimate.
+  const news = (id, key) => {
+    const o = loadOverrides(ctx.nextEvent.id);
+    if (key) o.players[id] = key; else delete o.players[id];
+    saveOverrides(o);
+    ctx.recompute();
+    again();
+  };
+  root.querySelectorAll('[data-starts]').forEach((b) => b.addEventListener('click', () => news(b.dataset.starts, 'starts')));
+  root.querySelectorAll('[data-unstart]').forEach((b) => b.addEventListener('click', () => news(b.dataset.unstart, null)));
   // Make the suggested changes to the team on this page, then check it again.
   root.querySelectorAll('[data-apply]').forEach((b) => b.addEventListener('click', () => {
     const r = state.result;

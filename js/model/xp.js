@@ -134,10 +134,22 @@ export function buildModel({ bootstrap, fixtures, recent, lastSeason = null }, W
     recentMatches.set(f.team_h, recentMatches.get(f.team_h) + 1);
     recentMatches.set(f.team_a, recentMatches.get(f.team_a) + 1);
   }
+  // Each club's matches in that window in order, and the days' rest before its next one.
+  const teamMatches = new Map(teams.map((id) => [id, { done: [], count: new Map(), rest: null }]));
+  const order = [...fixtures].filter((f) => f.event != null).sort((a, b) => a.event - b.event || String(a.kickoff_time).localeCompare(String(b.kickoff_time)));
+  const lastKick = new Map();
+  for (const f of order) for (const id of [f.team_h, f.team_a]) {
+    const t = teamMatches.get(id);
+    if (!t) continue;
+    if (f.started) {
+      if (recentGws.has(f.event)) { t.done.push(f.event); t.count.set(f.event, (t.count.get(f.event) || 0) + 1); }
+      lastKick.set(id, f.kickoff_time);
+    } else if (t.rest == null && f.kickoff_time && lastKick.get(id)) t.rest = (new Date(f.kickoff_time) - new Date(lastKick.get(id))) / 864e5;
+  }
   const fieldIndex = Object.fromEntries(recent.fields.map((f, i) => [f, i]));
 
   const deadlines = new Map(bootstrap.events.map((e) => [e.id, e.deadline_time]));
-  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, priceFit, recent, recentMatches, fieldIndex, deadlines, last };
+  return { W, scoring: bootstrap.scoring, fixtures, strength, leagueAvg, prior, priceFit, recent, recentMatches, teamMatches, totalPlayers: bootstrap.total_players, fieldIndex, deadlines, last };
 }
 
 const PRICE_STATS = { xg: 'expected_goals', xa: 'expected_assists', bonus: 'bonus', saves: 'saves', dc: 'defensive_contribution' };
@@ -259,6 +271,36 @@ export function priceStartGuess(p) {
   return clamp(((p.now_cost || 0) - floor) / 25, 0.1, 0.9);
 }
 
+/**
+ * Chance (0–1) a fit player starts, `ahead` gameweeks after the next one. Learned from
+ * 30,000 player-matches over four seasons (settings: startModel in config/weights.js).
+ * It looks at which of the last 6 matches he started, not just how many; whether he was
+ * left out completely or played the full 90 last time; the season so far; short rests;
+ * and whether FPL managers are buying or selling him, which often reveals team news.
+ */
+export function startChance(model, p, ahead) {
+  const { W, recent, fieldIndex: F, teamMatches } = model;
+  const c = W.startModel?.[Math.min(ahead, W.startModel.length - 1)];
+  const list = teamMatches?.get(p.team);
+  if (!c || !list || list.done.length < 6 || !(model.strength.get(p.team)?.played >= 6)) return null;
+  const rows = new Map((recent.players[p.id] || []).map((r) => [r[F.gw], r]));
+  const last = list.done.slice(-6).reverse().map((gw) => {
+    const r = rows.get(gw);
+    const n = list.count.get(gw);
+    return { start: r ? Math.min(1, r[F.starts] / n) : 0, mins: r ? r[F.minutes] / n : 0 };
+  });
+  const l = last.map((x) => x.start);
+  const season = clamp((p.starts || 0) / model.strength.get(p.team).played, 0, 1);
+  const short = list.rest != null && list.rest <= 4 ? 1 : 0;
+  const owners = Math.max(5000, ((Number(p.selected_by_percent) || 0) / 100) * (model.totalPlayers || 0));
+  const crowd = model.totalPlayers ? clamp(((p.transfers_in_event || 0) - (p.transfers_out_event || 0)) / owners, -0.3, 0.5) : 0;
+  const gk = p.position === 'GKP' ? 1 : 0;
+  const z = c.one + c.l1 * l[0] + c.l2 * l[1] + c.l3 * l[2] + (c.l46 * (l[3] + l[4] + l[5])) / 3 + c.season * season
+    + (last[0].mins === 0 ? c.zero : 0) + (last[0].mins >= 85 ? c.full : 0) + c.short * short + c.shortl1 * short * l[0]
+    + c.crowd * crowd + (l.every((x) => x === 0) ? c.none : 0) + gk * (c.gk1 * l[0] + c.gk0 * (1 - l[0]));
+  return 1 / (1 + Math.exp(-z));
+}
+
 /** How often he starts when fit, and how long he plays when he does. */
 export function minutesProfile(model, p) {
   const { W, strength, recent, recentMatches, fieldIndex: F } = model;
@@ -279,7 +321,7 @@ export function minutesProfile(model, p) {
   const minsPerStart = p.starts ? clamp(p.minutes / p.starts, 30, 90)
     : ls?.starts ? clamp(ls.minutes / ls.starts, 30, 90) : 70;
   const p60GivenStart = clamp((minsPerStart - 45) / 40, 0.1, 0.97);
-  return { pStart, minsPerStart, p60GivenStart };
+  return { pStart: startChance(model, p, 0) ?? pStart, minsPerStart, p60GivenStart };
 }
 
 /**
@@ -323,32 +365,46 @@ export function fixturePoints(model, p, rates, mins, fx, avail) {
   parts.bonus = rates.bonus * m90 * (S.bonus ?? 1);
   parts.cards = ((S.yellow_cards ?? -1) * rates.yc + (S.red_cards ?? -3) * rates.rc) * m90;
 
+  // The wisdom of the crowd: millions of managers (and the experts they follow) know things
+  // the numbers don't. Popular players score a little more than their stats suggest.
+  if (W.crowdTrust && p.selected_by_percent != null) {
+    const own = Math.sqrt(clamp(Number(p.selected_by_percent) / 100, 0, 1));
+    const stats = Object.values(parts).reduce((a, b) => a + b, 0);
+    parts.crowd = W.crowdTrust * pPlay * (0.3 + 1.07 * own - 0.126 * stats);
+  }
+
   const xp = Object.values(parts).reduce((a, b) => a + b, 0);
   return { opponent: fx.opponent, home: fx.home, xp, parts, teamGoals, oppGoals, pStart, p60, pPlay, expMin };
 }
 
 /**
  * Projects one player over a range of gameweeks.
- * @returns {{ id, rates, mins, gws: { [gw]: { xp, fixtures: [...] , avail } }, total }}
+ * @returns {{ id, rates, mins, gws: { [gw]: { xp, fixtures: [...] , avail } }, total, ifStarts }}
+ *   ifStarts: points in the first gameweek if he's certain to start
  */
 export function projectPlayer(model, p, fromGw, toGw) {
   const rates = playerRates(model, p);
   const mins = minutesProfile(model, p);
+  const sure = { ...mins, pStart: 1 }; // for "what if he starts?"
+  let ifStarts = 0;
   const gws = {};
   let total = 0;
   for (let gw = fromGw; gw <= toGw; gw++) {
     const avail = availability(model, p, gw - fromGw, model.deadlines.get(gw));
+    const later = gw > fromGw ? startChance(model, p, gw - fromGw) : null;
+    const m = p.willStart && gw === fromGw ? sure : later == null ? mins : { ...mins, pStart: later };
     const fxs = [];
     for (const f of model.fixtures) {
       if (f.event !== gw) continue;
-      if (f.team_h === p.team) fxs.push(fixturePoints(model, p, rates, mins, { opponent: f.team_a, home: true }, avail));
-      else if (f.team_a === p.team) fxs.push(fixturePoints(model, p, rates, mins, { opponent: f.team_h, home: false }, avail));
+      if (f.team_h === p.team) fxs.push(fixturePoints(model, p, rates, m, { opponent: f.team_a, home: true }, avail));
+      else if (f.team_a === p.team) fxs.push(fixturePoints(model, p, rates, m, { opponent: f.team_h, home: false }, avail));
     }
+    if (gw === fromGw) ifStarts = fxs.reduce((a, f) => a + fixturePoints(model, p, rates, sure, f, 1).xp, 0);
     const xp = fxs.reduce((a, f) => a + f.xp, 0);
     gws[gw] = { xp, fixtures: fxs, avail };
     total += xp;
   }
-  return { id: p.id, rates, mins, gws, total };
+  return { id: p.id, rates, mins, gws, total, ifStarts };
 }
 
 /** Projects every player. Returns a Map of playerId → projection. */

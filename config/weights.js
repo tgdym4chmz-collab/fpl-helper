@@ -34,7 +34,26 @@ export const WEIGHTS = {
   // Chance an unused regular comes on as a sub when he doesn't start.
   subAppearanceChance: 0.35,
   // How much the last 6 gameweeks count towards "will he start?" (vs the whole season).
+  // (Only used early in a season, before a club has played 6 matches. Then startModel takes over.)
   recentStartsWeight: 0.7,
+  // "Will he start?", learned from four past seasons (2022/23–2025/26). Not for hand-editing:
+  // the numbers only work as a set. One line per gameweek ahead. Bigger = more likely to start.
+  //   l1, l2, l3, l46: started the last match, the one before, the one before that, 4–6 ago
+  //   season: share of all matches started; zero: didn't play last time; full: played 85+ last time
+  //   short: 4 days' rest or less; crowd: FPL managers buying (+) or selling (−) him this week
+  startModel: [
+    { one: -1.3, l1: 0.26, l2: 0.45, l3: 0.24, l46: 0.29, season: 1.76, zero: -1.13, full: 0.92, short: 0.22, shortl1: -0.45, crowd: 5.0, none: -0.59, gk1: 0.31, gk0: -0.11 }, // next gameweek
+    { one: -1.16, l1: 0.17, l2: 0.35, l3: 0.12, l46: 0.26, season: 1.81, zero: -0.83, full: 0.6, short: -0.03, shortl1: 0.08, crowd: 1.68, none: -0.51, gk1: 0.42, gk0: -0.19 },
+    { one: -1.05, l1: 0.08, l2: 0.18, l3: 0.15, l46: 0.17, season: 1.98, zero: -0.66, full: 0.51, short: -0.05, shortl1: 0.12, crowd: 1.28, none: -0.55, gk1: 0.34, gk0: -0.08 },
+    { one: -0.98, l1: -0.07, l2: 0.22, l3: 0.08, l46: 0.22, season: 2.01, zero: -0.48, full: 0.44, short: -0.09, shortl1: 0.18, crowd: 1.21, none: -0.58, gk1: 0.27, gk0: -0.1 },
+    { one: -1.02, l1: -0.06, l2: 0.12, l3: 0.2, l46: 0.17, season: 2.11, zero: -0.4, full: 0.4, short: -0.04, shortl1: 0.01, crowd: 1.2, none: -0.49, gk1: 0.34, gk0: -0.15 },
+    { one: -1.04, l1: -0.01, l2: 0.25, l3: 0.05, l46: 0.28, season: 1.98, zero: -0.28, full: 0.35, short: 0.07, shortl1: -0.09, crowd: 0.89, none: -0.48, gk1: 0.31, gk0: -0.1 },
+  ],
+
+  // ---------------------------------------------------------------- Other managers
+  // How much to listen to what FPL managers own. 0 = ignore them, 1 = as much as four past
+  // seasons say is right. Teams picked with it scored more in all four.
+  crowdTrust: 1,
 
   // ---------------------------------------------------------------- Injuries
   // For gameweeks after the next one, how many percentage points a doubtful or

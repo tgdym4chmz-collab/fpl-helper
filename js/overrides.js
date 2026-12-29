@@ -5,7 +5,8 @@
 const KEY = 'fpl-helper-news';
 
 export const NEWS_OPTIONS = {
-  fit: 'Fit, will play',
+  starts: 'Will start',
+  fit: 'Fit, might not start',
   75: '75% chance',
   50: '50% chance',
   25: '25% chance',
@@ -28,6 +29,7 @@ export function saveOverrides(o) {
 /** A copy of the player with your news in place of FPL's. */
 export function withNews(p, key) {
   const q = { ...p, overridden: key, fplStatus: p.status, fplChance: p.chance_of_playing_next_round };
+  if (key === 'starts') return { ...q, status: 'a', chance_of_playing_next_round: 100, news: '', willStart: true };
   if (key === 'fit') return { ...q, status: 'a', chance_of_playing_next_round: 100, news: '' };
   if (key === 'out') return { ...q, status: 'i', chance_of_playing_next_round: 0, news: 'Your news: out this week' };
   if (key === 'long') return { ...q, status: 'i', chance_of_playing_next_round: 0, news: 'Your news: out long-term' };

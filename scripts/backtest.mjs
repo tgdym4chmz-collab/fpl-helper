@@ -8,7 +8,8 @@
 //   - "Points per game": average points per appearance so far
 //   - "Recent form": average points over the last 4 gameweeks
 //
-// Limitation: old injury flags aren't available, so everyone is treated as fit.
+// Limitation: old ownership and transfer figures aren't available, so the model runs
+// without them here. Old injury flags aren't available either, so everyone is treated as fit.
 // That hurts the model and the rules of thumb equally, and the "played" results
 // (players who got on the pitch) show accuracy once availability is known.
 //
@@ -46,7 +47,7 @@ const num = (v) => (v == null ? 0 : Number(v));
 /** Season-to-date totals and recent rows for every player, using only gameweeks before `gw`. */
 function stateBefore(gw, liveByGw, players) {
   const totals = new Map(players.map((p) => [p.id, {
-    minutes: 0, starts: 0, expected_goals: 0, expected_assists: 0, defensive_contribution: 0,
+    minutes: 0, starts: 0, goals_scored: 0, expected_goals: 0, expected_assists: 0, defensive_contribution: 0,
     bonus: 0, saves: 0, yellow_cards: 0, red_cards: 0, expected_goals_conceded: 0, points: 0, apps: 0,
   }]));
   const recentGws = [];
@@ -57,7 +58,7 @@ function stateBefore(gw, liveByGw, players) {
       const t = totals.get(el.id);
       const s = el.stats;
       if (!t || !s) continue;
-      t.minutes += s.minutes; t.starts += s.starts || 0;
+      t.minutes += s.minutes; t.starts += s.starts || 0; t.goals_scored += s.goals_scored || 0;
       t.expected_goals += num(s.expected_goals); t.expected_assists += num(s.expected_assists);
       t.defensive_contribution += s.defensive_contribution || 0; t.bonus += s.bonus;
       t.saves += s.saves; t.yellow_cards += s.yellow_cards; t.red_cards += s.red_cards;
@@ -100,6 +101,8 @@ async function run(W, { bootstrap, fixturesAll, liveByGw, fromGw, lastGw, team, 
     // Players as they stood before the deadline: everyone treated as available.
     const players = bootstrap.players.map((p) => ({
       ...p, ...totals.get(p.id), status: 'a', news: '', chance_of_playing_next_round: null, removed: false,
+      // Ownership and transfers are today's figures, so using them would be hindsight.
+      selected_by_percent: null, transfers_in_event: 0, transfers_out_event: 0,
     }));
     const fixtures = fixturesAll.map((f) => (f.event != null && f.event < gw ? f : { ...f, finished: false, started: false, team_h_score: null, team_a_score: null }));
     const model = buildModel({ bootstrap: { ...bootstrap, players }, fixtures, recent }, W);

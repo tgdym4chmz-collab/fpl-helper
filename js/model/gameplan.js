@@ -145,7 +145,7 @@ export function makeGameplan(highs, a, opts = {}) {
 }
 
 // Raise this when the way plans are worked out changes, so old saved plans aren't reused.
-const ENGINE = 3;
+const ENGINE = 4;
 
 /**
  * A fingerprint of everything the plan depends on, so the browser knows whether the

@@ -107,7 +107,7 @@ has a comment explaining what it does. Points per goal, assist, clean sheet and 
 file: they're read from the FPL game data, so they always match this season's rules (for example,
 10 points for a goalkeeper goal).
 
-For each player and each upcoming match, the model works through four questions:
+For each player and each upcoming match, the model works through five questions:
 
 1. **Will he be available?**
    - Uses FPL's injury flag and "chance of playing".
@@ -115,7 +115,11 @@ For each player and each upcoming match, the model works through four questions:
    - Doubtful players recover 25% per gameweek further ahead.
    - "Unknown return date" means he's out for the whole projection.
 2. **Will he start, and for how long?**
-   - Based on his share of starts: the last 6 gameweeks count 70% and the whole season 30%.
+   - Learned from about 30,000 player-matches over four past seasons (`startModel`).
+   - It looks at which of the last 6 matches he started (the latest count most), whether he was left
+     out completely or played 85+ minutes last time, his starts all season, short rests, and whether
+     FPL managers are buying or selling him.
+   - If you know better, choose *Will start* in the Planner's team news or on Check a team.
    - Also his average minutes per start, which gives the chance of playing 60+ minutes.
 3. **What will he do?**
    - His rates per 90 minutes for expected goals, expected assists, defensive actions, saves, bonus and cards.
@@ -126,6 +130,11 @@ For each player and each upcoming match, the model works through four questions:
    - That sets the expected goals for each side in the fixture, with a boost for playing at home.
    - Those numbers drive goals, assists, clean-sheet chance (`e^-(opponent's expected goals)`), goals-conceded deductions and saves.
 
+5. **What do other managers think?** Popular players score slightly more than their stats suggest, so
+   ownership adds a little (`crowdTrust`).
+
+Tap any player and open *Why … points?* to see where the number comes from.
+
 Defensive contribution points use the chance of reaching the threshold (10 actions for defenders, 12 for
 midfielders and forwards). A double gameweek adds both matches together, and a blank scores 0.
 
@@ -133,6 +142,24 @@ The captain is the starter with the highest
 xP × (chance of playing)^1.5, so a doubtful player drops down the list.
 
 ### How accurate is it?
+
+In late December 2026 the starts model and `crowdTrust` were added. Using data saved before the GW16
+and GW17 deadlines (582 fit players, no hindsight), this is how closely each method matched the points
+players really scored (0 = no link, 1 = perfect):
+
+| Method | Match |
+|---|---|
+| The site now | 0.46 |
+| The site before | 0.42 |
+| FPL's own prediction (`ep_next`) | 0.36 |
+| Ownership | 0.30 |
+
+On four past seasons it was also closer in every one (about 0.35–0.40, up from 0.32–0.35). Teams picked
+with it scored about 0.5 points a week more, which could be luck. Two popular ideas were tested and left
+out because they didn't help: a club's recent goals (worse in three seasons of four), and "it's his turn to
+start" (players due a start in a take-turns pair started about 47% of the time or less).
+
+The season replays below were run before these changes.
 
 `scripts/backtest.mjs` goes back to each past gameweek, predicts it using only what was known before
 the deadline, and compares that with what happened. Results are in

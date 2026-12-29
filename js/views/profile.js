@@ -26,6 +26,25 @@ function bars(rows) {
   </div>`;
 }
 
+const PART_LABELS = {
+  appearance: 'Playing', goals: 'Goals', assists: 'Assists', cleanSheet: 'Clean sheet', conceded: 'Goals conceded', saves: 'Saves',
+  defcon: 'Defensive actions', bonus: 'Bonus', cards: 'Cards', crowd: 'Popular with managers',
+};
+
+/** Where a player's expected points come from, in plain words. */
+function whyPoints(ctx, p, pr, gw) {
+  const fx = pr?.gws[gw]?.fixtures;
+  if (!fx?.length) return '';
+  const sum = (k) => fx.reduce((a, f) => a + (f.parts[k] || 0), 0);
+  const rows = Object.keys(PART_LABELS).map((k) => [k, sum(k)]).filter(([, v]) => Math.abs(v) >= 0.05);
+  const f = fx[0];
+  const facts = [`<b>${p.willStart ? 'Starts, on your say' : `${Math.round(f.pStart * 100)}% chance of starting`}</b>${!p.willStart && f.pStart < 0.9 ? `, and worth ${pr.ifStarts.toFixed(1)} with a start` : ''}`];
+  if (p.position === 'GKP' || p.position === 'DEF') facts.push(`${Math.round(Math.exp(-f.oppGoals) * 100)}% chance of a clean sheet`);
+  else facts.push(`${esc(ctx.teamsById.get(p.team)?.name)} expected to score ${f.teamGoals.toFixed(1)}`);
+  return `<details class="more"><summary>Why ${pr.gws[gw].xp.toFixed(1)} points in GW${gw}?</summary><p class="small">${facts.join('. ')}.</p>
+    ${rows.map(([k, v]) => `<div class="kv"><span>${PART_LABELS[k]}</span><b>${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}</b></div>`).join('')}</details>`;
+}
+
 /** "Get", "Keep" and "Never buy" buttons that feed the planner. */
 function planButtons(ctx, id) {
   if (!ctx.nextEvent || teamState(ctx.meta, ctx.team) !== 'ok') return '';
@@ -67,7 +86,8 @@ export function profileHtml(ctx, id) {
     <div class="scroll"><table class="table"><thead><tr>${gws.map((g) => `<th class="num">GW${g}</th>`).join('')}</tr></thead>
       <tbody><tr>${gws.map((g) => `<td class="num">${esc(nextFixtureText(ctx, id, g))}</td>`).join('')}</tr>
       <tr>${gws.map((g) => `<td class="num"><b>${(pr?.gws[g]?.xp ?? 0).toFixed(1)}</b></td>`).join('')}</tr></tbody></table></div>
-    <p class="muted small">Capitals = home. Starts ${Math.round((pr?.mins?.pStart ?? 0) * 100)}% of matches when fit, about ${Math.round(pr?.mins?.minsPerStart ?? 0)} minutes a start.</p>
+    <p class="muted small">Capitals = home.</p>
+    ${whyPoints(ctx, p, pr, gws[0])}
 
     ${rec.length ? `<h3>Last ${rec.length} gameweeks</h3>${bars(rec)}
     <div class="scroll"><table class="table"><thead><tr><th>GW</th><th class="num">Mins</th><th class="num">Pts</th><th class="num">xG</th><th class="num">xA</th><th class="num">DC</th><th class="num">Bonus</th></tr></thead>

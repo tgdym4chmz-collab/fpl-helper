@@ -123,3 +123,34 @@ test('a new player starts from what players at the same price do, not the averag
   assert.equal(at(200), at(120)); // no guessing beyond the dearest regular
   assert.equal(at(120, { ...model, W: { pricePrior: 0 } }), 0.4);
 });
+
+// ---- "Will he start?" and other managers
+const startWorld = (rows, over = {}) => {
+  const teams = [{ id: 1, code: 1 }, { id: 2, code: 2 }];
+  const fixtures = Array.from({ length: 9 }, (_, i) => ({ id: i, event: i + 1, team_h: 1, team_a: 2, finished: i < 8, started: i < 8, team_h_score: i < 8 ? 1 : null, team_a_score: i < 8 ? 1 : null, kickoff_time: new Date(Date.UTC(2026, 8, 1 + 7 * i)).toISOString() }));
+  const p = { id: 5, team: 1, position: 'DEF', status: 'a', now_cost: 50, minutes: 360, starts: 4, selected_by_percent: 10, transfers_in_event: 0, transfers_out_event: 0, ...over };
+  const recent = { gameweeks: [3, 4, 5, 6, 7, 8], fields: ['gw', 'minutes', 'starts'], players: { 5: rows.map((g) => [g, 90, 1]) } };
+  const scoring = { long_play: 2, short_play: 1, clean_sheets: { DEF: 4 }, goals_scored: { DEF: 6 }, assists: 3 };
+  return projectPlayer(buildModel({ bootstrap: { teams, players: [p], scoring, events: [], total_players: 1e6 }, fixtures, recent }, WEIGHTS), p, 9, 9);
+};
+
+test('who starts: the latest matches count most, and heavy selling lowers it', () => {
+  const lately = startWorld([6, 7, 8]).mins.pStart;
+  const before = startWorld([3, 4, 5]).mins.pStart;
+  assert.ok(lately > before + 0.2, `${lately} v ${before}`);
+  assert.ok(startWorld([6, 7, 8], { transfers_out_event: 30000 }).mins.pStart < lately);
+});
+
+test('"will start" uses the points he would get with a certain start', () => {
+  const doubt = startWorld([3, 4, 5]);
+  const sure = startWorld([3, 4, 5], { willStart: true });
+  assert.ok(doubt.ifStarts > doubt.gws[9].xp + 0.5);
+  assert.ok(Math.abs(sure.gws[9].xp - doubt.ifStarts) < 1e-9);
+});
+
+test('a popular player gets a small lift, and only if likely to play', () => {
+  const few = startWorld([6, 7, 8], { selected_by_percent: 1 }).gws[9].xp;
+  const many = startWorld([6, 7, 8], { selected_by_percent: 60 }).gws[9].xp;
+  assert.ok(many > few && many - few < 1);
+  assert.equal(startWorld([6, 7, 8], { selected_by_percent: 60, status: 'u' }).gws[9].xp, 0);
+});

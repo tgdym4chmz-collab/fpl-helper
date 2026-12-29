@@ -33,3 +33,10 @@ test('only the players you chose are changed', () => {
   assert.equal(out[0].status, 'a');
   assert.equal(out[1].overridden, undefined);
 });
+
+test('"will start" is marked so the model treats the start as certain', () => {
+  const q = withNews({ ...p, status: 'a', news: '' }, 'starts');
+  assert.equal(q.willStart, true);
+  assert.equal(availability(model, q, 0), 1);
+  assert.equal(withNews(p, 'fit').willStart, undefined);
+});
