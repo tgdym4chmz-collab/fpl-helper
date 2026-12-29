@@ -97,9 +97,6 @@ export function teamProblem(squad) {
   return [add.length ? `Add ${add.join(', ')}.` : '', drop.length ? `Remove ${drop.join(', ')}.` : ''].filter(Boolean).join(' ');
 }
 
-/** Points for a line-up exactly as picked. */
-export const asPicked = (starters, captain, proj, gw) => starters.reduce((a, id) => a + (proj.get(id)?.gws[gw]?.xp ?? 0) * (id === captain ? 2 : 1), 0);
-
 /** Projections where each player's score is their average over the next few gameweeks. */
 export function averageWeek(proj, gws) {
   return new Map([...proj].map(([id, p]) => {

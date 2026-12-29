@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WEIGHTS as W } from '../config/weights.js';
 import loadHighs from '../vendor/highs/highs.mjs';
-import { plain, alike, matchTeam, teamProblem, asPicked, averageWeek, checkTeam } from '../js/model/teamcheck.js';
+import { plain, alike, matchTeam, teamProblem, averageWeek, checkTeam } from '../js/model/teamcheck.js';
 
 const teams = [[1, 'ARS'], [2, 'FUL'], [3, 'CHE'], [4, 'IPS']].map(([id, short_name]) => ({ id, short_name }));
 const fixtures = [{ event: 5, team_h: 2, team_a: 1 }, { event: 5, team_h: 4, team_a: 3 }];
@@ -46,7 +46,6 @@ test('scores a team as picked, and finds the best swaps you can afford', async (
   const squad = xps.map(([pos, xp], i) => make(i + 1, pos, i + 1, 50, xp));
   const all = [...squad, make(100, 'MID', 20, 50, 9), make(101, 'FWD', 21, 90, 30), make(102, 'DEF', 22, 50, 6)];
   const proj = new Map(all.map((p) => [p.id, { gws: { 5: { xp: p.xp, fixtures: [{ pPlay: 1 }] }, 6: { xp: 0, fixtures: [] } } }]));
-  assert.equal(asPicked([1, 8], 8, proj, 5), 3 + 12);
   assert.equal(averageWeek(proj, [5, 6]).get(8).gws[5].xp, 3);
   const r = checkTeam(await loadHighs(), { squad, mine: squad, bank: 0, sellPrices: new Map(squad.map((p) => [p.id, 50])), players: all, proj, gw: 5, W, rules: { team_limit: 3 } });
   assert.deepEqual(r.swaps[0].moves.map((m) => m.in), [100]);

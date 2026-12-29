@@ -78,7 +78,7 @@ export function squadBuilderView(ctx) {
   const xpNext = (p) => ctx.proj.get(p.id)?.gws[gw]?.xp ?? 0;
   const all = [...squad.xi, ...squad.bench].map((p) => ({ id: p.id, position: p.position, team: p.team, xp: xpNext(p), pPlay: 1 }));
   const rec = pickLineup(all);
-  const caps = pickCaptains(rec.starters, ctx.W.captainRiskAversion);
+  const caps = pickCaptains(rec.starters);
   const row = (item, i) => {
     const p = ctx.playersById.get(item.id);
     const tag = item.id === caps.captain.id ? ' <span class="role">C</span>' : item.id === caps.vice.id ? ' <span class="role vice">V</span>' : '';

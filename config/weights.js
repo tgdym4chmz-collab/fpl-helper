@@ -51,9 +51,10 @@ export const WEIGHTS = {
   ],
 
   // ---------------------------------------------------------------- Other managers
-  // How much to listen to what FPL managers own. 0 = ignore them, 1 = as much as four past
-  // seasons say is right. Teams picked with it scored more in all four.
-  crowdTrust: 1,
+  // Extra points for players many managers own. 0 = off, 1 = as much as past seasons suggested.
+  // Off, because on this season's real figures (GW6–17) it made predictions slightly worse.
+  // The monthly check can re-test it: node scripts/backtest.mjs --tune
+  crowdTrust: 0,
 
   // ---------------------------------------------------------------- Injuries
   // For gameweeks after the next one, how many percentage points a doubtful or
@@ -87,9 +88,9 @@ export const WEIGHTS = {
   defconThreshold: { GKP: null, DEF: 10, MID: 12, FWD: 12 },
 
   // ---------------------------------------------------------------- Captain
-  // A captain who might not play is risky. Captain score = xP × (chance of
-  // playing) ^ this number. 0 = ignore risk, 2 = strongly prefer nailed players.
-  captainRiskAversion: 1.5,
+  // Roughly what a vice-captain is worth. If the captain doesn't play, the vice counts
+  // double instead, and the planner allows for that when choosing captains weeks ahead.
+  viceWorth: 5,
 
   // ---------------------------------------------------------------- Transfers
   // How many gameweeks ahead to judge a transfer on (also how many weeks the plan covers).

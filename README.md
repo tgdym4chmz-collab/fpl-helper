@@ -107,7 +107,7 @@ has a comment explaining what it does. Points per goal, assist, clean sheet and 
 file: they're read from the FPL game data, so they always match this season's rules (for example,
 10 points for a goalkeeper goal).
 
-For each player and each upcoming match, the model works through five questions:
+For each player and each upcoming match, the model works through four questions:
 
 1. **Will he be available?**
    - Uses FPL's injury flag and "chance of playing".
@@ -130,36 +130,39 @@ For each player and each upcoming match, the model works through five questions:
    - That sets the expected goals for each side in the fixture, with a boost for playing at home.
    - Those numbers drive goals, assists, clean-sheet chance (`e^-(opponent's expected goals)`), goals-conceded deductions and saves.
 
-5. **What do other managers think?** Popular players score slightly more than their stats suggest, so
-   ownership adds a little (`crowdTrust`).
-
 Tap any player and open *Why … points?* to see where the number comes from.
 
 Defensive contribution points use the chance of reaching the threshold (10 actions for defenders, 12 for
 midfielders and forwards). A double gameweek adds both matches together, and a blank scores 0.
 
-The captain is the starter with the highest
-xP × (chance of playing)^1.5, so a doubtful player drops down the list.
+**Captain and vice** are chosen as a pair: the captain's expected points, plus the vice's points for the
+times the captain doesn't play. Anyone less than 60% likely to play is ruled out.
+
+**The starting XI** is the one expected to score most with automatic subs counted, so a player who might
+be rested costs less if a good sub is ready. Team totals on the site include subs and the vice stepping in.
 
 ### How accurate is it?
 
-In late December 2026 the starts model and `crowdTrust` were added. Using data saved before the GW16
-and GW17 deadlines (582 fit players, no hindsight), this is how closely each method matched the points
-players really scored (0 = no link, 1 = perfect):
+The fairest test is this season, GW6–17: the starts model was learned only from earlier seasons, and every
+week uses the real prices, clubs, ownership and transfers from before that deadline. Old injury flags
+aren't available, so everyone is treated as fit.
 
-| Method | Match |
-|---|---|
-| The site now | 0.46 |
-| The site before | 0.42 |
-| FPL's own prediction (`ep_next`) | 0.36 |
-| Ownership | 0.30 |
+| Version | Match with real points (1 = perfect) | Average points of its top 20 picks |
+|---|---|---|
+| Learned starts model (used now) | 0.36 | 4.77 |
+| The same, ignoring transfers | 0.35 | 4.53* |
+| Old starts estimate | 0.31 | 4.49* |
+| Recent form | 0.26 | 3.98 |
+| Points per game | 0.21 | 3.63 |
 
-On four past seasons it was also closer in every one (about 0.35–0.40, up from 0.32–0.35). Teams picked
-with it scored about 0.5 points a week more, which could be luck. Two popular ideas were tested and left
-out because they didn't help: a club's recent goals (worse in three seasons of four), and "it's his turn to
-start" (players due a start in a take-turns pair started about 47% of the time or less).
+\* Measured with the ownership bonus described below switched on, which lowers the first row to 4.70.
 
-The season replays below were run before these changes.
+What the tests don't show: that whole teams score more. Replaying past seasons (87 usable gameweeks), teams
+picked with the new starts model scored about the same as with the old one (+0.1 a week, give or take 0.7).
+Choosing captain and vice as a pair scored about 0.4 a week more (give or take 0.2).
+
+Tried and left out: a club's recent goals, "it's his turn to start" in take-turns pairs, and a bonus for
+players many managers own (`crowdTrust`). None improved predictions.
 
 `scripts/backtest.mjs` goes back to each past gameweek, predicts it using only what was known before
 the deadline, and compares that with what happened. Results are in

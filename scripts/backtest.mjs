@@ -8,8 +8,8 @@
 //   - "Points per game": average points per appearance so far
 //   - "Recent form": average points over the last 4 gameweeks
 //
-// Limitation: old ownership and transfer figures aren't available, so the model runs
-// without them here. Old injury flags aren't available either, so everyone is treated as fit.
+// Prices, clubs, ownership and transfers are the real ones from before each deadline.
+// Limitation: old injury flags aren't available, so everyone is treated as fit.
 // That hurts the model and the rules of thumb equally, and the "played" results
 // (players who got on the pitch) show accuracy once availability is known.
 //
@@ -32,8 +32,8 @@ const CACHE = path.join(ROOT, '.cache');
 const API = 'https://fantasy.premierleague.com/api';
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : dflt; };
 
-async function cached(endpoint) {
-  const file = path.join(CACHE, endpoint.replace(/\//g, '_') + '.json');
+async function cached(endpoint, version = '') {
+  const file = path.join(CACHE, endpoint.replace(/\//g, '_') + version + '.json');
   try { return JSON.parse(await readFile(file, 'utf8')); } catch { /* not cached yet */ }
   const res = await fetch(`${API}/${endpoint}`, { headers: { 'User-Agent': 'fpl-helper (personal use)' } });
   if (!res.ok) throw new Error(`${endpoint}: HTTP ${res.status}`);
@@ -94,23 +94,51 @@ function stats(pairs) {
   return { n, mae, corr: sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0, meanPred: mp, meanActual: my };
 }
 
-async function run(W, { bootstrap, fixturesAll, liveByGw, fromGw, lastGw, team, picksByGw, quiet }) {
+/** A player's figures as they stood at a gameweek's deadline. Unknown ownership is left out, never guessed. */
+function atDeadline(rows, gw, managers) {
+  let r = rows?.get(gw);
+  for (let g = gw - 1; !r && g > 0; g--) r = rows?.get(g) && { ...rows.get(g), in: 0, out: 0 };
+  if (!r) return { selected_by_percent: null, transfers_in_event: 0, transfers_out_event: 0 };
+  return { now_cost: r.now_cost, team: r.team, selected_by_percent: (100 * r.owners) / managers, transfers_in_event: r.in, transfers_out_event: r.out };
+}
+
+/** Each regular player's real price, club, ownership and transfers before every deadline. */
+async function loadHistory(players, fixturesAll, lastGw) {
+  const byFixture = new Map(fixturesAll.map((f) => [f.id, f]));
+  const history = new Map();
+  const queue = players.filter((p) => p.minutes >= 270);
+  const worker = async () => {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      try {
+        const { history: rows } = await cached(`element-summary/${p.id}/`, `gw${lastGw}`);
+        const m = new Map();
+        for (const r of rows) {
+          const f = byFixture.get(r.fixture);
+          m.set(r.round, { now_cost: r.value, team: f ? (r.was_home ? f.team_h : f.team_a) : p.team, owners: r.selected, in: r.transfers_in, out: r.transfers_out });
+        }
+        history.set(p.id, m);
+      } catch { /* this player is left out below */ }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return history;
+}
+
+async function run(W, { history, managers, bootstrap, fixturesAll, liveByGw, fromGw, lastGw, team, picksByGw, quiet }) {
   const results = { byPos: {}, highByPos: {}, highPlayedByPos: {}, model: [], ppg: [], form: [], modelPlayed: [], ppgPlayed: [], formPlayed: [], top: { model: [], ppg: [], form: [] }, buckets: {}, captain: [] };
   for (let gw = fromGw; gw <= lastGw; gw++) {
     const { totals, recent } = stateBefore(gw, liveByGw, bootstrap.players);
     // Players as they stood before the deadline: everyone treated as available.
     const players = bootstrap.players.map((p) => ({
-      ...p, ...totals.get(p.id), status: 'a', news: '', chance_of_playing_next_round: null, removed: false,
-      // Ownership and transfers are today's figures, so using them would be hindsight.
-      selected_by_percent: null, transfers_in_event: 0, transfers_out_event: 0,
+      ...p, ...totals.get(p.id), ...atDeadline(history.get(p.id), gw, managers.get(gw)), status: 'a', news: '', chance_of_playing_next_round: null, removed: false,
     }));
     const fixtures = fixturesAll.map((f) => (f.event != null && f.event < gw ? f : { ...f, finished: false, started: false, team_h_score: null, team_a_score: null }));
-    const model = buildModel({ bootstrap: { ...bootstrap, players }, fixtures, recent }, W);
+    const model = buildModel({ bootstrap: { ...bootstrap, players, total_players: managers.get(gw) }, fixtures, recent }, W);
     const { pts, mins } = actualPoints(liveByGw, gw);
 
     const rows = [];
     for (const p of players) {
-      if (p.minutes < 270) continue; // judge on regular players only
+      if (p.minutes < 270 || !history.get(p.id)?.has(gw)) continue; // judge on regular players with a match and real figures
       const xp = projectPlayer(model, p, gw, gw).gws[gw].xp;
       const t = totals.get(p.id);
       const ppg = t.apps ? t.points / t.apps : 0;
@@ -141,10 +169,10 @@ async function run(W, { bootstrap, fixturesAll, liveByGw, fromGw, lastGw, team, 
       const items = picks.picks.map((pk) => {
         const pr = proj(pk.element);
         const g = pr.gws[gw];
-        return { id: pk.element, position: players.find((p) => p.id === pk.element).position, xp: g.xp, pPlay: g.fixtures.length ? 1 : 0 };
+        return { id: pk.element, position: players.find((p) => p.id === pk.element).position, xp: g.xp, pPlay: g.fixtures.length ? 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1) : 0 };
       });
       const lu = pickLineup(items);
-      const cap = pickCaptains(lu.starters, W.captainRiskAversion).captain;
+      const cap = pickCaptains(lu.starters).captain;
       const yours = picks.picks.find((pk) => pk.is_captain)?.element;
       const startersActual = picks.picks.filter((pk) => pk.position <= 11).map((pk) => pts.get(pk.element) ?? 0);
       results.captain.push({
@@ -210,6 +238,10 @@ async function main() {
   console.log(`Downloading gameweek stats 1–${lastGw} (cached in .cache/ after the first run)...`);
   const liveByGw = new Map();
   for (let gw = 1; gw <= lastGw; gw++) liveByGw.set(gw, await cached(`event/${gw}/live/`));
+  const history = await loadHistory(bootstrap.players, fixturesAll, lastGw);
+  const events = (await cached('bootstrap-static/', `gw${lastGw}`)).events;
+  const managers = new Map(events.map((e) => [e.id, e.ranked_count || bootstrap.total_players]));
+  console.log(`Real past prices, clubs and ownership for ${history.size} players.`);
   const picksByGw = new Map();
   if (config.teamId) {
     for (let gw = fromGw; gw <= lastGw; gw++) {
@@ -218,7 +250,7 @@ async function main() {
   }
   const byId = new Map(bootstrap.players.map((p) => [p.id, p.web_name]));
   const names = (id) => byId.get(id) ?? '?';
-  const ctx = { bootstrap, fixturesAll, liveByGw, fromGw, lastGw, picksByGw };
+  const ctx = { history, managers, bootstrap, fixturesAll, liveByGw, fromGw, lastGw, picksByGw };
 
   const res = await run(WEIGHTS, ctx);
   const text = report(res, WEIGHTS, names, fromGw, lastGw);
@@ -258,7 +290,10 @@ async function main() {
     console.log('\n## Trying other settings (lower error is better)\n');
     console.log('| Setting | Value | Avg error | Correlation | Top 20 avg | 4.5+ predicted → actual |');
     console.log('|---|---|---|---|---|---|');
+    const without = (key) => WEIGHTS.startModel.map((c) => ({ ...c, [key]: 0 }));
     const grid = {
+      startModel: [null, without('crowd'), WEIGHTS.startModel],
+      crowdTrust: [0, 0.5, 1],
       recentFormWeight: [0, 0.2, 0.35, 0.5, 0.7],
       shrinkMinutes: [180, 450, 900, 1350, 1800],
       actualGoalsWeight: [0, 0.3, 0.6],
@@ -272,7 +307,8 @@ async function main() {
         const st = stats(r.model);
         const top = r.top.model.reduce((a, b) => a + b, 0) / r.top.model.length;
         const high = stats(Object.values(r.highByPos).flat());
-        console.log(`| ${key} | ${v}${v === (WEIGHTS[key] ?? 1) ? ' (current)' : ''} | ${st.mae.toFixed(3)} | ${st.corr.toFixed(4)} | ${top.toFixed(2)} | ${high.n} players: ${high.meanPred.toFixed(2)} → ${high.meanActual.toFixed(2)} |`);
+        const label = key === 'startModel' ? (v === null ? 'old: share of starts' : v === WEIGHTS.startModel ? 'learned' : 'learned, ignoring transfers') : v;
+        console.log(`| ${key} | ${label}${v === (WEIGHTS[key] ?? 1) ? ' (current)' : ''} | ${st.mae.toFixed(3)} | ${st.corr.toFixed(4)} | ${top.toFixed(2)} | ${high.n} players: ${high.meanPred.toFixed(2)} → ${high.meanActual.toFixed(2)} |`);
       }
     }
   }

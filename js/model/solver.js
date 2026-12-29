@@ -106,7 +106,8 @@ export function buildProblem({ squad, bank, ft, sellPrices, players, proj, gws, 
       const x = xp(p, g);
       add([[1, `x${p.id}_${t}`], [-1, S(p)]], '<=', 0);
       add([[1, `c${p.id}_${t}`], [-1, `x${p.id}_${t}`]], '<=', 0);
-      const cap = x * Math.pow(Math.max(0, playChance(proj.get(p.id)?.gws[g])), W.captainRiskAversion);
+      // If the captain doesn't play, the vice-captain counts double instead.
+      const cap = x + (1 - playChance(proj.get(p.id)?.gws[g])) * Math.min(x, W.viceWorth);
       obj.push([disc[t] * x * (1 - bench), `x${p.id}_${t}`], [disc[t] * x * bench, S(p)], [disc[t] * cap * capTimes, `c${p.id}_${t}`]);
       bin.push(`x${p.id}_${t}`, `c${p.id}_${t}`);
     }

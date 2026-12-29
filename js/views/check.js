@@ -5,8 +5,8 @@ import { esc, price } from '../format.js';
 import { mySquad, loadSettings, saveSettings } from '../settings.js';
 import { loadOverrides, saveOverrides } from '../overrides.js';
 import { runCheck, currentPlan } from '../planner.js';
-import { matchTeam, teamProblem, asPicked, averageWeek, SHAPE } from '../model/teamcheck.js';
-import { lineupFor } from '../model/gameplan.js';
+import { matchTeam, teamProblem, averageWeek, SHAPE } from '../model/teamcheck.js';
+import { lineupFor, lineupPoints } from '../model/gameplan.js';
 import { renderPitch } from './pitch.js';
 import { moveRow } from './team.js';
 
@@ -50,14 +50,16 @@ function resultCard(ctx, t, long, isFh) {
   const picked = ok ? t : { ...t, starters: r.lineup.starters, bench: r.lineup.bench };
   const captain = picked.starters.includes(t.captain) ? t.captain : r.lineup.captain;
   const vice = [...picked.starters].filter((id) => id !== captain).sort((a, b) => xp(proj, b, gw) - xp(proj, a, gw))[0];
-  const now = asPicked(picked.starters, captain, proj, gw);
+  const of = (ids) => ids.map((id) => ctx.playersById.get(id));
+  const now = lineupPoints(of(picked.starters), of(picked.bench), captain, vice, proj, gw); // counts automatic subs
   const share = Math.min(1, now / r.best);
 
   // Line-up changes that cost nothing.
   const up = r.lineup.starters.filter((id) => !picked.starters.includes(id));
   const down = picked.starters.filter((id) => !r.lineup.starters.includes(id)).sort((a, b) => xp(proj, a, gw) - xp(proj, b, gw));
   const free = [];
-  if (up.length && r.lineup.xp - now > 0.15) free.push(`Start <b>${up.map((id) => nm(ctx, id)).join(' and ')}</b> instead of <b>${down.map((id) => nm(ctx, id)).join(' and ')}</b>`);
+  const gain = r.lineup.xp - now;
+  if (up.length && gain > 0.15) free.push(`Start <b>${up.map((id) => nm(ctx, id)).join(' and ')}</b> instead of <b>${down.map((id) => nm(ctx, id)).join(' and ')}</b>`);
   if (r.lineup.captain !== captain && xp(proj, r.lineup.captain, gw) - xp(proj, captain, gw) > 0.15) free.push(`Captain <b>${nm(ctx, r.lineup.captain)}</b>`);
   const pts = (x) => `${x.toFixed(1)}`;
   const swaps = r.swaps.map((s, i) => `<details class="more" ${i === r.swaps.length - 1 ? 'open' : ''}><summary>${s.moves.length === 1 ? 'Best single change' : `Best ${s.moves.length} changes`} <span class="muted">${pts(s.xp)} points</span> <span class="pos">+${pts(s.xp - r.lineup.xp)}</span></summary>
@@ -69,7 +71,7 @@ function resultCard(ctx, t, long, isFh) {
   const undo = t.before ? `<p class="note card">Changes made here: ${t.tried?.length ? t.tried.map((m) => `${nm(ctx, m.out)} → <b>${nm(ctx, m.in)}</b>`).join(', ') : 'line-up only'}. Make them in the FPL app too if you like them. <button class="link" data-act="undo">Undo all</button></p>` : '';
 
   return `${undo}<section class="card hero">
-      <div class="score"><b class="${share >= 0.92 ? 'pos' : share >= 0.85 ? '' : 'neg'}">${pts(now)}</b><span>points expected${long ? ' a week' : ` in GW${gw}`}<small>Best you could afford: ${pts(r.best)}</small></span></div>
+      <div class="score"><b class="${share >= 0.92 ? 'pos' : share >= 0.85 ? '' : 'neg'}">${pts(now)}</b><span>points expected${long ? ' a week' : ` in GW${gw}`}<small>Best you could afford: ${pts(r.best)}. Automatic subs are counted.</small></span></div>
       <div class="bar-bg big"><span style="width:${Math.round(share * 100)}%"></span></div>
       <p>${verdict(share)}</p>
       ${free.length ? `<div class="why"><b>Free to do now:</b> ${free.join('. ')}. That takes you to <b>${pts(r.lineup.xp)}</b>. <button class="link" data-apply="-1">Do it</button></div>` : ''}

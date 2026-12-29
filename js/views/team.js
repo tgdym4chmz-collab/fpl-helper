@@ -4,7 +4,7 @@
 import { esc, price, timeAgo, countdown } from '../format.js';
 import { mySquad, loadSettings, saveSettings } from '../settings.js';
 import { currentPlan } from '../planner.js';
-import { lineupFor } from '../model/gameplan.js';
+import { lineupFor, lineupPoints } from '../model/gameplan.js';
 import { swapLineup } from '../model/lineup.js';
 import { rateTeam } from '../model/rating.js';
 import { CHIP_LABELS } from '../model/chips.js';
@@ -204,7 +204,8 @@ function render(ctx) {
   const same = [...now.starters].sort().join() === [...w.starters].sort().join() && !w.moves.length && w.chip !== 'freehit';
   // Your own Free Hit team, if you've told the site what it is (on Check a team).
   const own = my.settings.chip === 'freehit' && w.chip === 'freehit' ? my.settings.fh : null;
-  const mineNow = own && { ...own, vice: [...own.starters].filter((id) => id !== own.captain).sort((a, b) => xpOf(ctx, b, gw) - xpOf(ctx, a, gw))[0], xp: own.starters.reduce((a, id) => a + xpOf(ctx, id, gw) * (id === own.captain ? 2 : 1), 0) };
+  const mineNow = own && { ...own, vice: [...own.starters].filter((id) => id !== own.captain).sort((a, b) => xpOf(ctx, b, gw) - xpOf(ctx, a, gw))[0], };
+  if (mineNow) mineNow.xp = lineupPoints(own.starters.map((id) => ctx.playersById.get(id)), own.bench.map((id) => ctx.playersById.get(id)), own.captain, mineNow.vice, ctx.proj, gw);
   const view = same ? 'plan' : own && !state.touched ? 'now' : state.show;
   const tags = new Map();
   const mine = new Set(my.squad.map((p) => p.id));

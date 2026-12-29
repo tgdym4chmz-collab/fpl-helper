@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickLineup, pickCaptains, formations } from '../js/model/lineup.js';
+import { pickLineup, pickCaptains, formations, subsValue } from '../js/model/lineup.js';
 
 const P = (id, position, xp, pPlay = 1) => ({ id, position, xp, pPlay });
 
@@ -44,14 +44,38 @@ test('starts the better goalkeeper', () => {
   assert.equal(r.bench[0].id, 1);
 });
 
-test('captain is the highest scorer, unless he might not play', () => {
-  const r = pickLineup(squad());
-  let c = pickCaptains(r.starters, 1.5);
+test('captain: most expected points, and the vice covers a captain who might miss out', () => {
+  const c = pickCaptains(pickLineup(squad()).starters);
   assert.equal(c.captain.id, 13);
   assert.equal(c.vice.id, 8);
-  // Striker now 50% to play: 7 × 0.5^1.5 ≈ 2.5, so the midfielder becomes captain.
-  c = pickCaptains(pickLineup(squad({ 13: { pPlay: 0.5 } })).starters, 1.5);
-  assert.equal(c.captain.id, 8);
+  // Two players on the same points: the doubtful one scores more when playing, and the vice covers the rest.
+  const pair = [{ id: 1, position: 'MID', xp: 5, pPlay: 1 }, { id: 2, position: 'FWD', xp: 5, pPlay: 0.6 }, { id: 3, position: 'MID', xp: 4, pPlay: 1 }];
+  assert.equal(pickCaptains(pair).captain.id, 2);
+  // But a much lower scorer is never picked just for being a doubt.
+  assert.equal(pickCaptains([pair[0], { ...pair[1], xp: 2, pPlay: 0.2 }, pair[2]]).captain.id, 1);
+});
+
+test('automatic subs: worth the first sub times the chance someone is missing', () => {
+  const xi = [{ id: 0, position: 'GKP', xp: 4, pPlay: 1 }, ...Array.from({ length: 10 }, (_, i) => ({ id: i + 1, position: 'MID', xp: 4, pPlay: i ? 1 : 0.5 }))];
+  const bench = [{ id: 20, position: 'GKP', xp: 3, pPlay: 1 }, { id: 21, position: 'DEF', xp: 4, pPlay: 1 }, { id: 22, position: 'DEF', xp: 3, pPlay: 1 }];
+  assert.ok(Math.abs(subsValue(xi, bench) - 0.5 * 4) < 1e-9);
+  // Two doubts: the first sub fills one gap, the second sub is needed only if both are missing.
+  xi[2].pPlay = 0.5;
+  assert.ok(Math.abs(subsValue(xi, bench) - (0.75 * 4 + 0.25 * 3)) < 1e-9);
+  // If the first sub never plays, the next one comes on instead.
+  assert.ok(Math.abs(subsValue([xi[0], { ...xi[1], pPlay: 0 }], [{ ...bench[1], xp: 0, pPlay: 0 }, bench[2]]) - 3) < 1e-9);
+});
+
+test('a rotation risk can start ahead of a slightly better but certain player, because the sub covers', () => {
+  // Same position, similar points: the certain player is worth more on the bench as cover.
+  const s = squad().map((p) => ({ ...p }));
+  const defs = s.filter((p) => p.position === 'DEF').sort((a, b) => b.xp - a.xp);
+  const mids = s.filter((p) => p.position === 'MID'); const fwds = s.filter((p) => p.position === 'FWD');
+  for (const p of [...mids, ...fwds]) p.xp = 6;
+  defs.forEach((d, i) => { d.xp = [5, 5, 3.0, 2.9, 0][i]; d.pPlay = [1, 1, 1, 0.5, 1][i]; });
+  mids[4].xp = 0; fwds[2].xp = 6;
+  const r = pickLineup(s);
+  assert.ok(r.starters.some((p) => p.id === defs[3].id));
 });
 
 import { swapLineup } from '../js/model/lineup.js';

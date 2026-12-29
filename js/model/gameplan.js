@@ -8,22 +8,37 @@
 //   3. Keep the best plan, and remember the others for comparison.
 
 import { chipStatus, seasonChipPlan, CHIP_LABELS } from './chips.js';
-import { pickLineup, pickCaptains } from './lineup.js';
+import { pickLineup, pickCaptains, subsValue, teamValue } from './lineup.js';
 import { solvePlan } from './solver.js';
 import { rivalSquad } from './rivals.js';
 
 const playChance = (g) => (!g?.fixtures?.length ? 0 : 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1));
 
-/** Best XI, bench order and captain for a squad in one gameweek. */
+const asItem = (p, proj, gw) => {
+  const g = proj.get(p.id)?.gws[gw];
+  return { id: p.id, position: p.position, xp: g?.xp ?? 0, pPlay: playChance(g) };
+};
+
+/** Points expected from a line-up as given (lists of player objects), with automatic subs and the vice-captain counted. */
+export function lineupPoints(starters, bench, captainId, viceId, proj, gw) {
+  const st = starters.map((p) => asItem(p, proj, gw));
+  const by = (id) => st.find((p) => p.id === id);
+  return teamValue(st, bench.map((p) => asItem(p, proj, gw)), by(captainId) ?? { xp: 0, pPlay: 1 }, by(viceId));
+}
+
+/**
+ * Best XI, bench order and captain for a squad in one gameweek.
+ * @returns xp: points expected, counting automatic subs and the vice-captain stepping in.
+ *          core: starters plus captain only, which is what the solver adds up. benchXp: the bench's own points.
+ */
 export function lineupFor(squad, proj, gw, W, chip = null) {
-  const lu = pickLineup(squad.map((p) => {
-    const g = proj.get(p.id)?.gws[gw];
-    return { id: p.id, position: p.position, xp: g?.xp ?? 0, pPlay: playChance(g) };
-  }));
-  const { captain, vice } = pickCaptains(lu.starters, W.captainRiskAversion);
+  const lu = pickLineup(squad.map((p) => asItem(p, proj, gw)));
+  const { captain, vice } = pickCaptains(lu.starters);
   const bench = lu.bench.reduce((a, p) => a + p.xp, 0);
-  const xp = lu.total + captain.xp * (chip === '3xc' ? 2 : 1) + (chip === 'bboost' ? bench : 0);
-  return { formation: lu.formation, starters: lu.starters.map((p) => p.id), bench: lu.bench.map((p) => p.id), captain: captain.id, vice: vice.id, xp };
+  const armband = captain.xp + (1 - captain.pPlay) * vice.xp;
+  const extra = (chip === '3xc' ? armband : 0);
+  const xp = lu.total + armband + extra + (chip === 'bboost' ? bench : subsValue(lu.starters, lu.bench));
+  return { formation: lu.formation, starters: lu.starters.map((p) => p.id), bench: lu.bench.map((p) => p.id), captain: captain.id, vice: vice.id, xp, core: lu.total + captain.xp, benchXp: bench };
 }
 
 /** The best 15 for a single gameweek with everything you could spend (Free Hit). */
@@ -94,7 +109,7 @@ export function makeGameplan(highs, a, opts = {}) {
       return { ...s, team, lineup: lineupFor(team, proj, s.gw, W, s.chip) };
     });
     let score = r.objective;
-    weeks.forEach((w, i) => { if (w.chip === 'freehit') score += W.futureDiscount ** i * w.lineup.xp; });
+    weeks.forEach((w, i) => { if (w.chip === 'freehit') score += W.futureDiscount ** i * (w.lineup.core + W.benchWeight * w.lineup.benchXp); });
     const points = weeks.reduce((t, w) => t + w.lineup.xp - w.hitCost, 0);
     return { ...o, weeks, score, points };
   };
@@ -145,7 +160,7 @@ export function makeGameplan(highs, a, opts = {}) {
 }
 
 // Raise this when the way plans are worked out changes, so old saved plans aren't reused.
-const ENGINE = 4;
+const ENGINE = 6;
 
 /**
  * A fingerprint of everything the plan depends on, so the browser knows whether the

@@ -70,7 +70,7 @@ export function chipValues({ squad, bank, sellPrices, players, proj, gws, W, rul
   const out = {};
   for (const gw of gws) {
     const lu = lineupFor(squad, proj, gw);
-    const cap = pickCaptains(lu.starters, W.captainRiskAversion).captain;
+    const cap = pickCaptains(lu.starters).captain;
     const row = {};
     if (want.bboost) {
       row.bboost = { value: lu.bench.reduce((a, p) => a + p.xp, 0), detail: { bench: lu.bench } };

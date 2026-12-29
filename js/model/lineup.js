@@ -14,50 +14,105 @@ export function formations() {
   return out;
 }
 
+const plays = (p) => Math.min(1, Math.max(0, p.pPlay ?? 1));
+
 /**
- * Chooses the 11 starters with the highest total expected points that make a legal formation.
+ * What the bench adds through automatic subs: each sub comes on only if enough starters
+ * don't play at all. Assumes players miss out independently, and ignores the rare times
+ * a sub is blocked by the formation rules.
+ * @param {Array} bench in FPL order, with xp and pPlay
+ */
+export function subsValue(starters, bench) {
+  const isGk = (p) => p.position === 'GKP';
+  let value = 0;
+  const gk = starters.find(isGk);
+  const benchGk = bench.find(isGk);
+  if (gk && benchGk) value += (1 - plays(gk)) * benchGk.xp;
+  // Chance that 0, 1, 2 or 3+ outfield starters are missing.
+  let missing = [1, 0, 0, 0];
+  for (const p of starters) {
+    if (isGk(p)) continue;
+    const q = 1 - plays(p);
+    const next = [0, 0, 0, 0];
+    missing.forEach((m, n) => { next[n] += m * (1 - q); next[Math.min(3, n + 1)] += m * q; });
+    missing = next;
+  }
+  for (const sub of bench) {
+    if (isGk(sub)) continue;
+    value += (1 - missing[0]) * sub.xp;
+    // If this sub plays, one gap is filled for the next sub.
+    const next = [missing[0], 0, 0, 0];
+    for (let n = 1; n < 4; n++) { next[n - 1] += missing[n] * plays(sub); next[n] += missing[n] * (1 - plays(sub)); }
+    missing = next;
+  }
+  return value;
+}
+
+/** Points expected from a full team: starters, captain (or vice if the captain misses out) and automatic subs. */
+export const teamValue = (starters, bench, captain, vice) => starters.reduce((a, p) => a + p.xp, 0)
+  + subsValue(starters, bench) + captain.xp + (1 - plays(captain)) * (vice?.xp ?? 0);
+
+/**
+ * Chooses the starting XI and bench order expected to score most, counting automatic subs:
+ * a player who might be rested costs less if a good sub is ready to come on.
  * @param {Array} squad  15 players: { id, position, xp, pPlay }
  * @returns {{ starters, bench, formation, total }}
- *   bench is in FPL order: backup goalkeeper first, then outfield players best first.
+ *   bench is in FPL order: backup goalkeeper first, then the outfield subs.
+ *   total is the starters' expected points alone.
  */
 export function pickLineup(squad) {
-  const byPos = { GKP: [], DEF: [], MID: [], FWD: [] };
-  for (const p of squad) byPos[p.position].push(p);
-  for (const k of Object.keys(byPos)) byPos[k].sort(byXpDesc);
-
+  const gks = squad.filter((p) => p.position === 'GKP').sort(byXpDesc);
+  const out = squad.filter((p) => p.position !== 'GKP').sort(byXpDesc);
+  const all = { DEF: 0, MID: 0, FWD: 0 };
+  for (const p of out) all[p.position]++;
+  const benchSize = out.length - 10;
   let best = null;
-  for (const f of formations()) {
-    if (Object.keys(f).some((pos) => byPos[pos].length < f[pos])) continue;
-    const starters = Object.keys(f).flatMap((pos) => byPos[pos].slice(0, f[pos]));
+  const consider = (benched) => {
+    const left = { ...all };
+    for (const p of benched) left[p.position]--;
+    for (const pos of ['DEF', 'MID', 'FWD']) if (left[pos] < FORMATION_LIMITS[pos][0] || left[pos] > FORMATION_LIMITS[pos][1]) return;
+    const starters = [gks[0], ...out.filter((p) => !benched.includes(p))];
     const total = starters.reduce((a, p) => a + p.xp, 0);
-    if (!best || total > best.total + 1e-9) best = { starters, total, formation: f };
-  }
+    // Two sensible bench orders: most points overall, or most points if they do play.
+    const orders = [benched];
+    const ifPlays = [...benched].sort((a, b) => b.xp / Math.max(0.05, plays(b)) - a.xp / Math.max(0.05, plays(a)));
+    if (ifPlays.some((p, i) => p !== benched[i])) orders.push(ifPlays);
+    for (const order of orders) {
+      const bench = [...gks.slice(1), ...order];
+      const value = total + subsValue(starters, bench);
+      if (!best || value > best.value + 1e-9) best = { starters, bench, total, value, left };
+    }
+  };
+  // Try every possible bench, weakest players first (so ties leave the weakest out).
+  const choose = (before, benched) => {
+    if (benched.length === benchSize) { consider(benched); return; }
+    for (let i = before - 1; i >= 0; i--) choose(i, [out[i], ...benched]);
+  };
+  if (gks.length && benchSize >= 0) choose(out.length, []);
   if (!best) throw new Error('Squad cannot make a legal formation');
-
-  const inXI = new Set(best.starters.map((p) => p.id));
-  const benchGk = byPos.GKP.filter((p) => !inXI.has(p.id));
-  const benchOut = squad.filter((p) => p.position !== 'GKP' && !inXI.has(p.id)).sort(byXpDesc);
   const order = ['GKP', 'DEF', 'MID', 'FWD'];
-  const starters = best.starters.slice().sort((a, b) => order.indexOf(a.position) - order.indexOf(b.position) || byXpDesc(a, b));
   return {
-    starters,
-    bench: [...benchGk, ...benchOut],
-    formation: `${best.formation.DEF}-${best.formation.MID}-${best.formation.FWD}`,
+    starters: best.starters.sort((a, b) => order.indexOf(a.position) - order.indexOf(b.position) || byXpDesc(a, b)),
+    bench: best.bench,
+    formation: `${best.left.DEF}-${best.left.MID}-${best.left.FWD}`,
     total: best.total,
   };
 }
 
 /**
- * Captain and vice-captain. A player who might not play is marked down:
- * score = xP × (chance of playing) ^ riskAversion.
- * The vice-captain matters only if the captain doesn't play, so he should be
- * someone likely to play.
+ * Captain and vice-captain, chosen as a pair. A player's expected points already allow for
+ * the chance of not playing, and if the captain doesn't play the vice counts double instead.
+ * So a captain's worth = own points + (chance of missing out × the vice's points).
+ * On past seasons this beat marking doubtful captains down. Anyone less than 60% likely to
+ * play is ruled out, though: a guess about a serious doubt isn't worth the armband.
  */
-export function pickCaptains(starters, riskAversion = 1.5) {
-  const scored = starters
-    .map((p) => ({ ...p, captainScore: p.xp * Math.pow(Math.max(p.pPlay, 0), riskAversion) }))
-    .sort((a, b) => b.captainScore - a.captainScore || a.id - b.id);
-  return { captain: scored[0], vice: scored[1], ranked: scored };
+export function pickCaptains(starters) {
+  const byXp = starters.slice().sort((a, b) => b.xp - a.xp || a.id - b.id);
+  const viceFor = (c) => byXp.find((p) => p !== c);
+  const worth = (c) => c.xp + (1 - plays(c)) * (viceFor(c)?.xp ?? 0);
+  const likely = (p) => (plays(p) >= 0.6 ? 1 : 0);
+  const ranked = byXp.slice().sort((a, b) => likely(b) - likely(a) || worth(b) - worth(a) || a.id - b.id);
+  return { captain: ranked[0], vice: viceFor(ranked[0]), ranked };
 }
 
 /**
@@ -88,7 +143,7 @@ export function squadScore(players, proj, gw, W) {
     return { id: p.id, position: p.position, xp: g?.xp ?? 0, pPlay: gwPlayChance(g) };
   });
   const lu = pickLineup(items);
-  const cap = pickCaptains(lu.starters, W.captainRiskAversion).captain;
+  const cap = pickCaptains(lu.starters).captain;
   const bench = lu.bench.reduce((a, p) => a + p.xp, 0);
   return lu.total + cap.xp + W.benchWeight * bench;
 }

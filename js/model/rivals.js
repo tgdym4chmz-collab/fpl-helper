@@ -1,7 +1,7 @@
 // Mini-league analysis: who your rivals own, who they captain, what chips they
 // have left, and how their teams are projected to score next gameweek.
 
-import { pickLineup, pickCaptains } from './lineup.js';
+import { pickLineup, pickCaptains, teamValue } from './lineup.js';
 import { chipStatus } from './chips.js';
 
 const gwPlay = (g) => (!g || !g.fixtures.length ? 0 : 1 - g.fixtures.reduce((a, f) => a * (1 - f.pPlay), 1));
@@ -15,8 +15,8 @@ export function projectedSquadPoints(elementIds, playersById, proj, gw, W) {
   });
   if (items.length !== 15) return null;
   const lu = pickLineup(items);
-  const cap = pickCaptains(lu.starters, W.captainRiskAversion).captain;
-  return lu.total + cap.xp;
+  const { captain, vice } = pickCaptains(lu.starters);
+  return teamValue(lu.starters, lu.bench, captain, vice);
 }
 
 /**

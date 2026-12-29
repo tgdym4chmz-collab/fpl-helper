@@ -63,7 +63,7 @@ test('league analysis: gaps, threats and differentials', () => {
   const managers = { 101: { picks: rivalPicks, chips_used: [] }, 102: { picks: rivalPicks, chips_used: [] } };
   const a = analyseLeague({
     league, managers, myIds: [...Array(15).keys()].map((i) => i + 1), playersById, proj, gw,
-    chips: [{ id: 1, name: 'bboost', start_event: 1, stop_event: 19 }], W: { captainRiskAversion: 1.5 },
+    chips: [{ id: 1, name: 'bboost', start_event: 1, stop_event: 19 }], W: {},
   });
   assert.equal(a.rows[0].gap, 50);
   assert.equal(a.rows[2].gap, -20);
